@@ -13,7 +13,18 @@ just preview
 
 Open [the local preview](http://127.0.0.1:4173) in your browser and choose **View example sign-in** to see a fictional identity and an annotated timeline. The example runs without a Permesi stack, client registration, or local TLS certificate. Live sign-in uses the setup below.
 
-For Cloudflare Pages with Git integration, use `npm run build:preview` as the build command, `dist/preview` as the output directory, and `NODE_VERSION=24` as a build variable. The exported site contains the two lesson pages and their assets. The build needs no secrets. You can run the same build locally with `just build-preview`.
+### Cloudflare Pages preview
+
+Connect the repository to Cloudflare Pages and use these settings.
+
+| Pages setting | Value |
+| --- | --- |
+| Build command | `npm run build:preview` |
+| Build output directory | `dist/preview` |
+| Build environment variable | `NODE_VERSION=24` |
+| Secrets | Leave empty |
+
+This deploys the two static lesson pages and their assets. You can run the same build locally with `just build-preview`.
 
 ## Run locally
 
@@ -59,13 +70,26 @@ The test checks a clean error redirect, signs in through the Permesi login and c
 
 Use a separate confidential client in the staging Permesi organization and register **`https://permesi.oauth.how/api/auth/callback/permesi`**. Set the three scope permissions and grant active membership to the accounts that will run the lab.
 
+| Name | Runtime type | Hosted value |
+| --- | --- | --- |
+| `LAB_ORIGIN` | Variable | `https://permesi.oauth.how` |
+| `PERMESI_ISSUER` | Variable | Exact HTTPS issuer published by the staging instance |
+| `PERMESI_CLIENT_ID` | Variable | Client ID issued by Permesi |
+| `PERMESI_CLIENT_SECRET` | Secret | Client secret issued by Permesi |
+| `BETTER_AUTH_SECRET` | Secret | Independent random value of at least 32 characters. Generate with `openssl rand -base64 32`. |
+
+### Live sign-in on Cloudflare Pages
+
+Live sign-in on Pages requires a Pages Functions entry point and persistent session storage. This repo currently provides a static Pages preview and a separate Node.js server for live sign-in.
+
+Once a Pages Function is available, add the five runtime entries above under **Workers & Pages → your Pages project → Settings → Variables and Secrets → Add**. Select **Encrypt** for the two secrets. The Function reads these entries through `context.env`. [Cloudflare Pages secrets](https://developers.cloudflare.com/pages/functions/bindings/#secrets)
+
+### Live sign-in on Node.js
+
+Set the five runtime entries above and configure the Node.js listener and database.
+
 | Environment variable | Hosted value |
 | --- | --- |
-| `LAB_ORIGIN` | `https://permesi.oauth.how` |
-| `PERMESI_ISSUER` | `https://api.permesi.org` for the Permesi development environment, or the exact issuer published by your staging instance |
-| `PERMESI_CLIENT_ID` | Staging client ID |
-| `PERMESI_CLIENT_SECRET` | Staging client secret from the runtime secret store |
-| `BETTER_AUTH_SECRET` | Independent runtime secret of at least 32 characters |
 | `LAB_DATABASE` | Path on a private persistent volume, specific to this issuer and client |
 | `LAB_HOST`, `LAB_PORT` | Node listen address and port, for example `127.0.0.1` and `3000` with a same-host proxy |
 
