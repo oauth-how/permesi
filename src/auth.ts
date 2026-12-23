@@ -1,6 +1,4 @@
-import type { DatabaseSync } from "node:sqlite";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
-import { getMigrations } from "better-auth/db/migration";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
 
 export const callbackPath = "/api/auth/callback/permesi";
@@ -10,6 +8,9 @@ export const scopes = [
   { name: "email", description: "Request your email address and its verification status." },
 ];
 
+export type AuthDatabase = NonNullable<BetterAuthOptions["database"]>;
+export type Auth = Awaited<ReturnType<typeof createAuth>>;
+
 type AuthConfig = {
   origin: string;
   issuer: string;
@@ -18,7 +19,7 @@ type AuthConfig = {
   secret: string;
 };
 
-export async function createAuth(config: AuthConfig, database: DatabaseSync) {
+export async function createAuth(config: AuthConfig, database: AuthDatabase) {
   // Keep the linked subject, but discard provider credentials before either database write.
   const discardTokens = async () => ({
     data: {
@@ -79,6 +80,5 @@ export async function createAuth(config: AuthConfig, database: DatabaseSync) {
   )) {
     throw new Error("Permesi discovery did not register the configured issuer with ID-token verification.");
   }
-  await (await getMigrations(options)).runMigrations();
   return auth;
 }

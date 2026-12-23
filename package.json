@@ -8,7 +8,7 @@
   },
   "scripts": {
     "build": "vite build",
-    "build:preview": "npm run build && node dist/server.js --export-preview",
+    "build:preview": "npm run build && node dist/server.js --export-preview && vite build --config vite.worker.config.ts",
     "check": "tsc --noEmit",
     "start": "node --env-file-if-exists=.env dist/server.js",
     "test:smoke": "node --env-file-if-exists=.env node_modules/@playwright/test/cli.js test"
@@ -27,6 +27,7 @@
     "tailwindcss": "4.1.11",
     "typescript": "5.9.3",
     "vite": "7.3.5",
-    "vite-plugin-solid": "2.11.15"
+    "vite-plugin-solid": "2.11.15",
+    "wrangler": "4.177.0"
   }
 }

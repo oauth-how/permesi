@@ -1,0 +1,17 @@
+{
+  // Used for D1 migrations and local Pages runs. Without pages_build_output_dir,
+  // the Pages dashboard remains the source of truth for the deployed project.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "permesi-lab",
+  "compatibility_date": "2026-12-17",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "permesi-lab",
+      // Replace with the ID printed by `wrangler d1 create permesi-lab` before a remote migration.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

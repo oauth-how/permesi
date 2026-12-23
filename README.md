@@ -22,13 +22,12 @@ Connect the repository to Cloudflare Pages and use these settings.
 | Build command | `npm run build:preview` |
 | Build output directory | `dist/preview` |
 | Build environment variable | `NODE_VERSION=24` |
-| Secrets | Leave empty |
 
-This deploys the two static lesson pages and their assets. You can run the same build locally with `just build-preview`.
+This deploys the two static lesson pages, their assets, and a Pages Function for live sign-in. Before the first deployment, set the compatibility date to `2026-12-17` and add the compatibility flag `nodejs_compat` under **Settings → Runtime**. The Function serves the static preview until every live setting is present. You can run the same build locally with `just build-preview`.
 
 ## Run locally
 
-Use Node.js 24 or later, `just`, and `mkcert`. Start the [Permesi local stack](https://github.com/permesi/permesi#quick-start-full-local-stack). Its issuer is `https://api.permesi.localhost` by default. If the stack uses `PERMESI_HTTPS_PORT=8443`, use `https://api.permesi.localhost:8443`. Use the exact HTTPS origin published as `issuer` in `/.well-known/openid-configuration`.
+Use Node.js 24 or later, `just`, and `mkcert`. Start the [Permesi local stack](https://github.com/permesi/permesi#quick-start-full-local-stack). Its issuer is `https://auth.permesi.localhost` by default. If the stack uses `PERMESI_HTTPS_PORT=8443`, use `https://auth.permesi.localhost:8443`. Use the exact HTTPS origin published as `issuer` in `/.well-known/openid-configuration`.
 
 You can also point the local lab at a reachable staging issuer. Register a client in that environment with the local lab's callback URL and put its credentials in your local `.env`.
 
@@ -80,9 +79,33 @@ Use a separate confidential client in the staging Permesi organization and regis
 
 ### Live sign-in on Cloudflare Pages
 
-Live sign-in on Pages requires a Pages Functions entry point and persistent session storage. This repo currently provides a static Pages preview and a separate Node.js server for live sign-in.
+The Pages Function in `src/worker.ts` runs the same lab as the Node.js server and keeps sign-in state, the linked identity, and lab sessions in D1.
 
-Once a Pages Function is available, add the five runtime entries above under **Workers & Pages → your Pages project → Settings → Variables and Secrets → Add**. Select **Encrypt** for the two secrets. The Function reads these entries through `context.env`. [Cloudflare Pages secrets](https://developers.cloudflare.com/pages/functions/bindings/#secrets)
+1. Create the database with `npx wrangler d1 create permesi-lab`, then put its ID in `wrangler.jsonc`.
+2. Create the tables with `npx wrangler d1 migrations apply permesi-lab --remote`.
+3. In **Workers & Pages → your Pages project → Settings**, under **Production**:
+   - **Bindings:** add the D1 database with the variable name `DB`.
+   - **Runtime:** confirm the compatibility date and `nodejs_compat` flag from the preview setup.
+   - **Variables and Secrets:** add the five runtime entries above and select **Encrypt** for the two secrets.
+4. Redeploy. Settings apply to new deployments only.
+
+If the site still shows the preview, the Function log names the missing setting. Hostnames other than `LAB_ORIGIN`, including `*.pages.dev`, always show the preview. Use a separate D1 database for each issuer and client.
+
+#### Deploy from GitHub Actions
+
+`.github/workflows/pages.yml` checks and builds pull requests. On `main` it also applies D1 migrations and then deploys, stopping at the first failure. The five runtime entries stay in Cloudflare. GitHub holds only what it needs to deploy, under **Settings → Secrets and variables → Actions**.
+
+| Name | GitHub type | Value |
+| --- | --- | --- |
+| `CLOUDFLARE_ACCOUNT_ID` | Secret | Your Cloudflare account ID |
+| `CLOUDFLARE_API_TOKEN` | Secret | Token limited to this account with **Cloudflare Pages: Edit** and **D1: Edit** |
+| `CLOUDFLARE_PAGES_PROJECT` | Variable | Name of the Pages project |
+
+If the Pages project is connected to Git, turn off its automatic production and preview deployments so the workflow is the only deployer. Migrations run before the new code is live, so keep them compatible with the deployed version.
+
+Without the workflow, apply new files in `migrations/` before deploying code that needs them. When upgrading Better Auth, check whether its tables changed and add a migration if they did.
+
+To run the Function locally, stop `just run` and use `just pages`. It reads the same `.env` file and keeps its own local D1 database.
 
 ### Live sign-in on Node.js
 

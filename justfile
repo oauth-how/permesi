@@ -31,6 +31,11 @@ build-preview:
 run: _require-config build
     @just _with-local-ca npm start
 
+# Build and run the Pages Function locally with D1 and .env.
+pages: build-preview
+    npx --no-install wrangler d1 migrations apply permesi-lab --local
+    @just _with-local-ca npx --no-install wrangler pages dev dist/preview --ip 127.0.0.1 --port 3443 --local-protocol https --https-cert-path .local/localhost.pem --https-key-path .local/localhost-key.pem
+
 # Install the Chromium version used by Playwright.
 browser:
     npx --no-install playwright install chromium

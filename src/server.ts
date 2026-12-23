@@ -5,37 +5,18 @@ import { createServer as httpsServer } from "node:https";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fromNodeHeaders } from "better-auth/node";
-import { createComponent } from "solid-js";
-import { renderToString } from "solid-js/web";
-import { callbackPath, createAuth, scopes } from "./auth";
+import { getMigrations } from "better-auth/db/migration";
+import { createLab, lessonHtml, pageHeaders, type LabStore } from "./app";
+import { createAuth } from "./auth";
 import { ConfigurationError, loadConfig } from "./config";
-import { Lesson, type Identity } from "./lesson";
 import "./styles.css";
 
-const done = "/done";
-const failure = "/sign-in-error";
-
-function redirect(response: ServerResponse, location: string, authResponse?: Response) {
-  const cookies = authResponse?.headers.getSetCookie();
-  if (cookies?.length) response.setHeader("Set-Cookie", cookies);
-  response.writeHead(303, { Location: location }).end();
-}
-
-function lessonHtml(props: Parameters<typeof Lesson>[0]) {
-  return "<!doctype html>" + renderToString(() => createComponent(Lesson, props));
-}
-
-function page(response: ServerResponse, props: Parameters<typeof Lesson>[0]) {
-  const html = lessonHtml(props);
-  response.writeHead(props.error ? 400 : 200, { "Content-Type": "text/html; charset=utf-8" });
-  response.end(html);
+function page(response: ServerResponse, props: Parameters<typeof lessonHtml>[0]) {
+  response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(lessonHtml(props));
 }
 
 function setPageHeaders(response: ServerResponse) {
-  response.setHeader("Cache-Control", "no-store");
-  response.setHeader("Referrer-Policy", "same-origin");
-  response.setHeader("X-Content-Type-Options", "nosniff");
-  response.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'");
+  for (const [name, value] of Object.entries(pageHeaders)) response.setHeader(name, value);
 }
 
 async function serveAsset(response: ServerResponse, pathname: string) {
@@ -94,110 +75,72 @@ async function exportPreview() {
     writeFile(new URL("index.html", output), lessonHtml({})),
     writeFile(new URL("index.html", example), lessonHtml({ example: true })),
     cp(new URL("./assets/", import.meta.url), new URL("assets/", output), { recursive: true }),
+    // Fonts and styles never need the Function.
+    writeFile(new URL("_routes.json", output), JSON.stringify({ version: 1, include: ["/*"], exclude: ["/assets/*"] })),
   ]);
   console.log("Static preview is ready in dist/preview.");
 }
 
+function sqliteStore(database: DatabaseSync): LabStore {
+  database.exec(`CREATE TABLE IF NOT EXISTS lab_registration (
+    id INTEGER PRIMARY KEY CHECK (id = 1), issuer TEXT NOT NULL, clientId TEXT NOT NULL
+  )`);
+  return {
+    async claimRegistration(issuer, clientId) {
+      database.prepare("INSERT OR IGNORE INTO lab_registration VALUES (1, ?, ?)").run(issuer, clientId);
+      const row = database.prepare("SELECT issuer, clientId FROM lab_registration WHERE id = 1").get();
+      return row?.issuer === issuer && row.clientId === clientId;
+    },
+    async subjectFor(userId) {
+      return database.prepare('SELECT "accountId" FROM account WHERE "userId" = ? AND "providerId" = ?')
+        .get(userId, "permesi")?.accountId;
+    },
+  };
+}
+
 async function main() {
-  const config = loadConfig();
+  const config = loadConfig(process.env);
   const { origin, issuer, clientId, databasePath } = config;
   process.umask(0o077);
   mkdirSync(dirname(databasePath), { recursive: true });
   const database = new DatabaseSync(databasePath);
-  database.exec(`CREATE TABLE IF NOT EXISTS lab_registration (
-    id INTEGER PRIMARY KEY CHECK (id = 1), issuer TEXT NOT NULL, clientId TEXT NOT NULL
-  )`);
-  database.prepare("INSERT OR IGNORE INTO lab_registration VALUES (1, ?, ?)").run(issuer, clientId);
-  const registration = database.prepare("SELECT issuer, clientId FROM lab_registration WHERE id = 1").get();
-  if (registration?.issuer !== issuer || registration.clientId !== clientId) {
+  const store = sqliteStore(database);
+  if (!await store.claimRegistration(issuer, clientId)) {
     throw new ConfigurationError("Set LAB_DATABASE to a separate file for this issuer and client.");
   }
 
-  const auth = await createAuth(config, database).catch(() => {
+  const auth = await createAuth(config, database).then(async (auth) => {
+    await (await getMigrations(auth.options)).runMigrations();
+    return auth;
+  }).catch(() => {
     throw new ConfigurationError("Could not initialize Better Auth. Check the issuer, TLS trust, and SQLite access.");
   });
-  const subjectFor = database.prepare('SELECT "accountId" FROM account WHERE "userId" = ? AND "providerId" = ?');
+  const lab = createLab({ origin, issuer, auth, store });
 
-  async function identityFor(headers: Headers): Promise<Identity | undefined> {
-    const session = await auth.api.getSession({ headers });
-    if (!session) return;
-    const account = subjectFor.get(session.user.id, "permesi");
-    if (typeof account?.accountId !== "string") return;
-    const { name, email, emailVerified } = session.user;
-    return { name, email, emailVerified, subject: account.accountId };
-  }
-
-  function authPost(path: string, request: IncomingMessage, body: object) {
-    const headers = fromNodeHeaders(request.headers);
-    headers.delete("content-length");
-    headers.set("content-type", "application/json");
-    return auth.handler(new Request(origin + path, {
-      method: "POST", headers, body: JSON.stringify(body),
-    }));
-  }
-
-  async function route(request: IncomingMessage, response: ServerResponse) {
+  async function respond(request: IncomingMessage, response: ServerResponse) {
     setPageHeaders(response);
-
     const url = URL.parse(request.url ?? "/", origin);
     if (!url || url.origin !== origin) {
       response.writeHead(400).end();
       return;
     }
-    const { pathname } = url;
-    const method = request.method;
-    if (method === "GET" && await serveAsset(response, pathname)) return;
-    if (method === "GET" && pathname === callbackPath) {
-      response.setHeader("Referrer-Policy", "no-referrer");
-      // Only Better Auth receives the query. Forward cookies and a fixed destination.
-      const result = await auth.handler(new Request(origin + callbackPath + url.search, {
-        headers: fromNodeHeaders(request.headers),
-      }));
-      const succeeded = result.status >= 300 && result.status < 400 &&
-        result.headers.get("location") === origin + done;
-      return redirect(response, succeeded ? done : failure, result);
+    const { method } = request;
+    if (method === "GET" && await serveAsset(response, url.pathname)) return;
+    if (method !== "GET" && method !== "POST") {
+      response.writeHead(404).end();
+      return;
     }
-    if (method === "POST" && (pathname === "/sign-in" || pathname === "/sign-out")) {
-      if (request.headers.origin !== origin) return response.writeHead(403).end();
-      if (pathname === "/sign-out") {
-        const result = await authPost("/api/auth/sign-out", request, {});
-        return redirect(response, result.ok ? "/" : failure, result);
-      }
-      const result = await authPost("/api/auth/sign-in/social", request, {
-        provider: "permesi",
-        callbackURL: origin + done,
-        errorCallbackURL: origin + failure,
-        disableRedirect: true,
-      });
-      const action = result.ok ? await result.json() as { url?: string } : null;
-      const authorization = URL.parse(action?.url ?? "");
-      const parameters = authorization?.searchParams;
-      const validRedirect = authorization?.origin === issuer &&
-        parameters?.get("response_type") === "code" &&
-        parameters.get("redirect_uri") === origin + callbackPath &&
-        parameters.get("code_challenge_method") === "S256" &&
-        parameters.get("scope") === scopes.map(({ name }) => name).join(" ") &&
-        parameters.has("state") && parameters.has("nonce");
-      return redirect(response, validRedirect ? authorization.href : failure, result);
-    }
-    if (method === "GET" && pathname === failure) {
-      return page(response, { issuer, error: true });
-    }
-    if (method === "GET" && (pathname === "/" || pathname === done)) {
-      const identity = await identityFor(fromNodeHeaders(request.headers));
-      if (pathname === "/" && identity) return redirect(response, done);
-      if (pathname === done && !identity) return redirect(response, "/");
-      return page(response, { issuer, identity });
-    }
-    response.writeHead(404).end();
+    // The lab forms have no fields, so request bodies are never read.
+    const result = await lab(new Request(url, { method, headers: fromNodeHeaders(request.headers) }));
+    const cookies = result.headers.getSetCookie();
+    for (const [name, value] of result.headers) if (name !== "set-cookie") response.setHeader(name, value);
+    if (cookies.length) response.setHeader("Set-Cookie", cookies);
+    response.writeHead(result.status).end(await result.text());
   }
 
   const handler = (request: IncomingMessage, response: ServerResponse) => {
-    void route(request, response).catch(() => {
+    void respond(request, response).catch(() => {
       if (response.headersSent) return response.destroy();
-      if (request.method === "GET" && request.url?.split("?", 1)[0] === callbackPath) {
-        return redirect(response, failure);
-      }
       response.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
       response.end("The lab could not complete the request.");
     });
