@@ -14,7 +14,8 @@ export type LabStore = {
 };
 
 export const pageHeaders = {
-  "Cache-Control": "no-store",
+  // Keep Cloudflare from rewriting pages, such as replacing the email with "[email protected]".
+  "Cache-Control": "no-store, no-transform",
   "Referrer-Policy": "same-origin",
   "X-Content-Type-Options": "nosniff",
   "Content-Security-Policy": "default-src 'none'; style-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'",

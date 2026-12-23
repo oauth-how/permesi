@@ -38,16 +38,24 @@ function settings(env: Env) {
   }
 }
 
+async function staticPage(request: Request, env: Env) {
+  const asset = await env.ASSETS.fetch(request);
+  const response = new Response(asset.body, asset);
+  // Match the live pages, so Cloudflare leaves the example email alone.
+  response.headers.append("Cache-Control", "no-transform");
+  return response;
+}
+
 // Reuse a completed setup within an isolate. Requests never share a pending or failed one.
 let lab: ReturnType<typeof createLab> | undefined;
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    if (!isLabPath(url.pathname)) return env.ASSETS.fetch(request);
+    if (!isLabPath(url.pathname)) return staticPage(request, env);
     const config = settings(env);
     // Deployments without live settings, and preview hostnames, keep the static lesson.
-    if (!config || url.origin !== config.origin) return env.ASSETS.fetch(request);
+    if (!config || url.origin !== config.origin) return staticPage(request, env);
     if (!lab) {
       try {
         const store = d1Store(config.database);
