@@ -81,7 +81,7 @@ Use a separate confidential client in the staging Permesi organization and regis
 
 The Pages Function in `src/worker.ts` runs the same lab as the Node.js server and keeps sign-in state, the linked identity, and lab sessions in D1.
 
-1. Create the database with `npx wrangler d1 create permesi-lab`, then put its ID in `wrangler.jsonc`.
+1. Create the database with `npx wrangler d1 create permesi-lab`, then put its ID in `wrangler.jsonc`. Keep the binding name `DB`.
 2. Create the tables with `npx wrangler d1 migrations apply permesi-lab --remote`.
 3. In **Workers & Pages → your Pages project → Settings**, under **Production**:
    - **Bindings:** add the D1 database with the variable name `DB`.
