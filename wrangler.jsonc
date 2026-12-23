@@ -1,23 +1,16 @@
 {
-	// Used for D1 migrations and local Pages runs. Without pages_build_output_dir,
-	// the Pages dashboard remains the source of truth for the deployed project.
-	"$schema": "./node_modules/wrangler/config-schema.json",
-	"name": "permesi-lab",
-	"compatibility_date": "2026-12-17",
-	"compatibility_flags": [
-		"nodejs_compat"
-	],
-	"d1_databases": [
-		{
-			"binding": "DB",
-			"database_name": "permesi-lab",
-			"database_id": "5757b7f8-cfef-40f6-bcb4-5b0cb1afb789",
-			"migrations_dir": "migrations"
-		},
-		{
-			"binding": "permesi_lab",
-			"database_name": "permesi-lab",
-			"database_id": "5757b7f8-cfef-40f6-bcb4-5b0cb1afb789"
-		}
-	]
+  // Used for D1 migrations and local Pages runs. Without pages_build_output_dir,
+  // the Pages dashboard remains the source of truth for the deployed project.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "permesi-lab",
+  "compatibility_date": "2026-12-17",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "permesi-lab",
+      "database_id": "5757b7f8-cfef-40f6-bcb4-5b0cb1afb789",
+      "migrations_dir": "migrations"
+    }
+  ]
 }
