@@ -19,8 +19,10 @@ function d1Store(database: NonNullable<Env["DB"]>): LabStore {
       const row = await database.prepare("SELECT issuer, clientId FROM permesi_registration WHERE id = 1").first();
       return row?.issuer === issuer && row.clientId === clientId;
     },
-    async accountFor(userId) {
-      return database.prepare('SELECT "providerId", "accountId" FROM account WHERE "userId" = ?').bind(userId).first();
+    async subjectFor(userId) {
+      const row = await database.prepare('SELECT "accountId" FROM account WHERE "userId" = ? AND "providerId" = ?')
+        .bind(userId, "permesi").first();
+      return row?.accountId;
     },
   };
 }

@@ -1,20 +1,16 @@
 import { createComponent } from "solid-js";
 import { renderToString } from "solid-js/web";
-import type { Auth } from "./auth";
+import { callbackPath, scopes, type Auth } from "./auth";
 import { Lesson, type Identity } from "./lesson";
-import { callbackPath, providerById, providers, scopeNames, signInPath, type Provider, type ProviderId } from "./providers";
 
 const done = "/done";
 const failure = "/sign-in-error";
-const callbacks = new Map(providers.map((provider) => [callbackPath(provider.id), provider]));
-const signIns = new Map(providers.map((provider) => [signInPath(provider.id), provider]));
-const labPaths = new Set(["/", done, failure, "/sign-out", ...callbacks.keys(), ...signIns.keys()]);
+const labPaths = new Set(["/", done, failure, "/sign-in", "/sign-out", callbackPath]);
 
 export type LabStore = {
   // Record the issuer and client on first use. Return false when the database belongs to another pair.
   claimRegistration(issuer: string, clientId: string): Promise<boolean>;
-  // Every lab user has exactly one linked account.
-  accountFor(userId: string): Promise<Record<string, unknown> | null | undefined>;
+  subjectFor(userId: string): Promise<unknown>;
 };
 
 export const pageHeaders = {
@@ -51,26 +47,28 @@ function callbackRedirect(location: string, authResponse?: Response) {
   return response;
 }
 
-export function createLab({ origin, issuer, google, github, auth, store }: {
-  origin: string; issuer: string; google?: object | undefined; github?: object | undefined; auth: Auth; store: LabStore;
+export function createLab({ origin, issuer, auth, store }: {
+  origin: string; issuer: string; auth: Auth; store: LabStore;
 }) {
-  // Where each configured provider may send the browser. A provider without a client has no entry.
-  const authorizationOrigins = new Map<ProviderId, string>([["permesi", issuer]]);
-  if (google) authorizationOrigins.set("google", "https://accounts.google.com");
-  if (github) authorizationOrigins.set("github", "https://github.com");
-  const available = [...authorizationOrigins.keys()];
-
   async function identityFor(headers: Headers): Promise<Identity | undefined> {
     const session = await auth.api.getSession({ headers });
     if (!session) return;
-    const account = await store.accountFor(session.user.id);
-    const provider = providerById(account?.providerId);
-    if (!provider || typeof account?.accountId !== "string") return;
+    const subject = await store.subjectFor(session.user.id);
+    if (typeof subject !== "string") return;
     const { name, contactEmail, contactEmailVerified } = session.user;
-    return {
-      provider: provider.id, name, subject: account.accountId,
-      email: contactEmail ?? undefined, emailVerified: contactEmailVerified === true,
-    };
+    return { name, email: contactEmail ?? undefined, emailVerified: contactEmailVerified === true, subject };
+  }
+
+  // Permesi publishes the providers its operators turned on. The lesson works without the list.
+  async function signInProviders(): Promise<string[] | undefined> {
+    try {
+      const response = await fetch(issuer + "/v1/auth/providers", { signal: AbortSignal.timeout(2_000) });
+      if (!response.ok) return;
+      const { providers } = await response.json() as { providers: { name: string }[] };
+      return providers.map(({ name }) => String(name));
+    } catch {
+      return;
+    }
   }
 
   function authPost(path: string, request: Request, body: object) {
@@ -80,54 +78,47 @@ export function createLab({ origin, issuer, google, github, auth, store }: {
     return auth.handler(new Request(origin + path, { method: "POST", headers, body: JSON.stringify(body) }));
   }
 
-  async function startSignIn(provider: Provider, request: Request) {
-    const result = await authPost("/api/auth/sign-in/social", request, {
-      provider: provider.id,
-      callbackURL: origin + done,
-      errorCallbackURL: origin + failure,
-      disableRedirect: true,
-    });
-    const action = result.ok ? await result.json() as { url?: string } : null;
-    const authorization = URL.parse(action?.url ?? "");
-    const parameters = authorization?.searchParams;
-    const validRedirect = authorization && parameters &&
-      authorization.origin === authorizationOrigins.get(provider.id) &&
-      parameters.get("response_type") === "code" &&
-      parameters.get("redirect_uri") === origin + callbackPath(provider.id) &&
-      parameters.get("code_challenge_method") === "S256" &&
-      parameters.get("scope") === scopeNames(provider).join(" ") &&
-      parameters.has("state") && parameters.has("nonce") === (provider.protocol === "OpenID Connect");
-    return redirect(validRedirect ? authorization.href : failure, result);
-  }
-
   async function route(request: Request) {
     const url = new URL(request.url);
     if (url.origin !== origin) return reply(400);
     const { pathname } = url;
     const { method } = request;
-    const requested = callbacks.get(pathname) ?? signIns.get(pathname);
-    if (requested && !authorizationOrigins.has(requested.id)) return reply(404);
-    if (method === "GET" && callbacks.has(pathname)) {
+    if (method === "GET" && pathname === callbackPath) {
       // Only Better Auth receives the query. Forward cookies and a fixed destination.
-      const result = await auth.handler(new Request(origin + pathname + url.search, { headers: request.headers }));
+      const result = await auth.handler(new Request(origin + callbackPath + url.search, { headers: request.headers }));
       const succeeded = result.status >= 300 && result.status < 400 &&
         result.headers.get("location") === origin + done;
       return callbackRedirect(succeeded ? done : failure, result);
     }
-    if (method === "POST" && (signIns.has(pathname) || pathname === "/sign-out")) {
+    if (method === "POST" && (pathname === "/sign-in" || pathname === "/sign-out")) {
       if (request.headers.get("origin") !== origin) return reply(403);
       if (pathname === "/sign-out") {
         const result = await authPost("/api/auth/sign-out", request, {});
         return redirect(result.ok ? "/" : failure, result);
       }
-      return startSignIn(signIns.get(pathname)!, request);
+      const result = await authPost("/api/auth/sign-in/social", request, {
+        provider: "permesi",
+        callbackURL: origin + done,
+        errorCallbackURL: origin + failure,
+        disableRedirect: true,
+      });
+      const action = result.ok ? await result.json() as { url?: string } : null;
+      const authorization = URL.parse(action?.url ?? "");
+      const parameters = authorization?.searchParams;
+      const validRedirect = authorization?.origin === issuer &&
+        parameters?.get("response_type") === "code" &&
+        parameters.get("redirect_uri") === origin + callbackPath &&
+        parameters.get("code_challenge_method") === "S256" &&
+        parameters.get("scope") === scopes.map(({ name }) => name).join(" ") &&
+        parameters.has("state") && parameters.has("nonce");
+      return redirect(validRedirect ? authorization.href : failure, result);
     }
-    if (method === "GET" && pathname === failure) return page({ issuer, available, error: true });
+    if (method === "GET" && pathname === failure) return page({ issuer, error: true });
     if (method === "GET" && (pathname === "/" || pathname === done)) {
       const identity = await identityFor(request.headers);
       if (pathname === "/" && identity) return redirect(done);
       if (pathname === done && !identity) return redirect("/");
-      return page({ issuer, available, identity });
+      return page({ issuer, identity, providers: identity ? undefined : await signInProviders() });
     }
     return reply(404);
   }
@@ -136,7 +127,7 @@ export function createLab({ origin, issuer, google, github, auth, store }: {
     try {
       return await route(request);
     } catch {
-      if (request.method === "GET" && callbacks.has(new URL(request.url).pathname)) return callbackRedirect(failure);
+      if (request.method === "GET" && new URL(request.url).pathname === callbackPath) return callbackRedirect(failure);
       return reply(500, "The lab could not complete the request.", { "Content-Type": "text/plain; charset=utf-8" });
     }
   };

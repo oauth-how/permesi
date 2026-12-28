@@ -9,7 +9,6 @@ import { getMigrations } from "better-auth/db/migration";
 import { createLab, lessonHtml, pageHeaders, type LabStore } from "./app";
 import { createAuth } from "./auth";
 import { ConfigurationError, loadConfig } from "./config";
-import { examplePath, providers } from "./providers";
 import "./styles.css";
 
 function page(response: ServerResponse, props: Parameters<typeof lessonHtml>[0]) {
@@ -57,8 +56,7 @@ async function preview() {
       return response.writeHead(404).end();
     }
     if (url.pathname === "/") return page(response, {});
-    const example = providers.find(({ id }) => examplePath(id) === url.pathname.replace(/\/?$/, "/"));
-    if (example) return page(response, { example: example.id });
+    if (url.pathname === "/example" || url.pathname === "/example/") return page(response, { example: true });
     void serveAsset(response, url.pathname).then((served) => {
       if (!served) response.writeHead(404).end();
     });
@@ -71,14 +69,11 @@ async function preview() {
 
 async function exportPreview() {
   const output = new URL("./preview/", import.meta.url);
-  await mkdir(output, { recursive: true });
+  const example = new URL("example/", output);
+  await mkdir(example, { recursive: true });
   await Promise.all([
     writeFile(new URL("index.html", output), lessonHtml({})),
-    ...providers.map(async ({ id }) => {
-      const directory = new URL("." + examplePath(id), output);
-      await mkdir(directory, { recursive: true });
-      await writeFile(new URL("index.html", directory), lessonHtml({ example: id }));
-    }),
+    writeFile(new URL("index.html", example), lessonHtml({ example: true })),
     cp(new URL("./assets/", import.meta.url), new URL("assets/", output), { recursive: true }),
     // Fonts and styles never need the Function.
     writeFile(new URL("_routes.json", output), JSON.stringify({ version: 1, include: ["/*"], exclude: ["/assets/*"] })),
@@ -96,8 +91,9 @@ function sqliteStore(database: DatabaseSync): LabStore {
       const row = database.prepare("SELECT issuer, clientId FROM permesi_registration WHERE id = 1").get();
       return row?.issuer === issuer && row.clientId === clientId;
     },
-    async accountFor(userId) {
-      return database.prepare('SELECT "providerId", "accountId" FROM account WHERE "userId" = ?').get(userId);
+    async subjectFor(userId) {
+      return database.prepare('SELECT "accountId" FROM account WHERE "userId" = ? AND "providerId" = ?')
+        .get(userId, "permesi")?.accountId;
     },
   };
 }
@@ -119,7 +115,7 @@ async function main() {
   }).catch(() => {
     throw new ConfigurationError("Could not initialize Better Auth. Check the issuer, TLS trust, and SQLite access.");
   });
-  const lab = createLab({ ...config, auth, store });
+  const lab = createLab({ origin, issuer, auth, store });
 
   async function respond(request: IncomingMessage, response: ServerResponse) {
     setPageHeaders(response);

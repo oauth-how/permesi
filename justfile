@@ -53,7 +53,7 @@ _require-config:
     @set -e; \
     if [ ! -e .env ] && { [ -z "${LAB_ORIGIN:-}" ] || [ -z "${PERMESI_ISSUER:-}" ] || [ -z "${PERMESI_CLIENT_ID:-}" ] || [ -z "${PERMESI_CLIENT_SECRET:-}" ] || [ -z "${BETTER_AUTH_SECRET:-}" ]; }; then \
         just _init-env; \
-        printf '%s\n' 'Created .env with local defaults and a session secret.' 'Run just setup to prepare local HTTPS, then fill in PERMESI_CLIENT_ID and PERMESI_CLIENT_SECRET in .env.' 'Google and GitHub are optional. See README.md for client registration. Run just run again when ready.' >&2; \
+        printf '%s\n' 'Created .env with local defaults and a session secret.' 'Run just setup to prepare local HTTPS, then fill in PERMESI_CLIENT_ID and PERMESI_CLIENT_SECRET in .env.' 'See README.md for client registration. Run just run again when ready.' >&2; \
         exit 1; \
     fi
 
