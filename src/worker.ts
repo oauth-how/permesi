@@ -15,14 +15,12 @@ type Env = {
 function d1Store(database: NonNullable<Env["DB"]>): LabStore {
   return {
     async claimRegistration(issuer, clientId) {
-      await database.prepare("INSERT OR IGNORE INTO lab_registration VALUES (1, ?, ?)").bind(issuer, clientId).run();
-      const row = await database.prepare("SELECT issuer, clientId FROM lab_registration WHERE id = 1").first();
+      await database.prepare("INSERT OR IGNORE INTO permesi_registration VALUES (1, ?, ?)").bind(issuer, clientId).run();
+      const row = await database.prepare("SELECT issuer, clientId FROM permesi_registration WHERE id = 1").first();
       return row?.issuer === issuer && row.clientId === clientId;
     },
-    async subjectFor(userId) {
-      const row = await database.prepare('SELECT "accountId" FROM account WHERE "userId" = ? AND "providerId" = ?')
-        .bind(userId, "permesi").first();
-      return row?.accountId;
+    async accountFor(userId) {
+      return database.prepare('SELECT "providerId", "accountId" FROM account WHERE "userId" = ?').bind(userId).first();
     },
   };
 }

@@ -17,6 +17,15 @@ function httpsOrigin(env: Environment, name: string) {
   return url.origin;
 }
 
+// Google and GitHub are optional, but a half-finished registration is a mistake.
+function optionalClient(env: Environment, prefix: string) {
+  if (!env[prefix + "_CLIENT_ID"]?.trim() && !env[prefix + "_CLIENT_SECRET"]?.trim()) return undefined;
+  return {
+    clientId: required(env, prefix + "_CLIENT_ID"),
+    clientSecret: required(env, prefix + "_CLIENT_SECRET"),
+  };
+}
+
 export function loadAuthConfig(env: Environment) {
   const origin = httpsOrigin(env, "LAB_ORIGIN");
   const issuer = httpsOrigin(env, "PERMESI_ISSUER");
@@ -26,6 +35,8 @@ export function loadAuthConfig(env: Environment) {
     origin, issuer, secret,
     clientId: required(env, "PERMESI_CLIENT_ID"),
     clientSecret: required(env, "PERMESI_CLIENT_SECRET"),
+    google: optionalClient(env, "GOOGLE"),
+    github: optionalClient(env, "GITHUB"),
   };
 }
 

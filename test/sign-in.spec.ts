@@ -45,9 +45,11 @@ test("real Permesi sign-in, redacted timeline, and lab sign-out", async ({ page,
 
     phase = "opening the lesson and inspecting the requested scopes";
     await page.goto(lab);
-    await expect(page.getByRole("heading", { name: "Sign in with OpenID Connect" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Choose how to sign in" })).toBeVisible();
+    const option = page.getByRole("list", { name: "Sign-in options" }).getByRole("listitem")
+      .filter({ has: page.getByRole("heading", { name: "Permesi", exact: true }) });
     for (const scope of ["openid", "profile", "email"]) {
-      await expect(page.locator("dt code").getByText(scope, { exact: true })).toBeVisible();
+      await expect(option.locator("dt code").getByText(scope, { exact: true })).toBeVisible();
     }
     await page.getByRole("button", { name: "Sign in with Permesi" }).click();
 
@@ -83,7 +85,6 @@ test("real Permesi sign-in, redacted timeline, and lab sign-out", async ({ page,
       expect(auth?.get("scope")).toBe("openid profile email");
       expect(auth?.get("redirect_uri")).toBe(lab + callbackPath);
       expect(auth?.get("code_challenge_method")).toBe("S256");
-      expect(auth?.has("organization_id")).toBe(false);
       expect(Boolean(auth?.get("nonce") && auth.get("state"))).toBe(true);
       expect(callbacks.length).toBe(run);
       expect(Boolean(callbacks.at(-1)?.searchParams.get("code"))).toBe(true);

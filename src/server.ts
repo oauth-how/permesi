@@ -9,6 +9,7 @@ import { getMigrations } from "better-auth/db/migration";
 import { createLab, lessonHtml, pageHeaders, type LabStore } from "./app";
 import { createAuth } from "./auth";
 import { ConfigurationError, loadConfig } from "./config";
+import { examplePath, providers } from "./providers";
 import "./styles.css";
 
 function page(response: ServerResponse, props: Parameters<typeof lessonHtml>[0]) {
@@ -56,7 +57,8 @@ async function preview() {
       return response.writeHead(404).end();
     }
     if (url.pathname === "/") return page(response, {});
-    if (url.pathname === "/example" || url.pathname === "/example/") return page(response, { example: true });
+    const example = providers.find(({ id }) => examplePath(id) === url.pathname.replace(/\/?$/, "/"));
+    if (example) return page(response, { example: example.id });
     void serveAsset(response, url.pathname).then((served) => {
       if (!served) response.writeHead(404).end();
     });
@@ -69,11 +71,14 @@ async function preview() {
 
 async function exportPreview() {
   const output = new URL("./preview/", import.meta.url);
-  const example = new URL("example/", output);
-  await mkdir(example, { recursive: true });
+  await mkdir(output, { recursive: true });
   await Promise.all([
     writeFile(new URL("index.html", output), lessonHtml({})),
-    writeFile(new URL("index.html", example), lessonHtml({ example: true })),
+    ...providers.map(async ({ id }) => {
+      const directory = new URL("." + examplePath(id), output);
+      await mkdir(directory, { recursive: true });
+      await writeFile(new URL("index.html", directory), lessonHtml({ example: id }));
+    }),
     cp(new URL("./assets/", import.meta.url), new URL("assets/", output), { recursive: true }),
     // Fonts and styles never need the Function.
     writeFile(new URL("_routes.json", output), JSON.stringify({ version: 1, include: ["/*"], exclude: ["/assets/*"] })),
@@ -82,18 +87,17 @@ async function exportPreview() {
 }
 
 function sqliteStore(database: DatabaseSync): LabStore {
-  database.exec(`CREATE TABLE IF NOT EXISTS lab_registration (
+  database.exec(`CREATE TABLE IF NOT EXISTS permesi_registration (
     id INTEGER PRIMARY KEY CHECK (id = 1), issuer TEXT NOT NULL, clientId TEXT NOT NULL
   )`);
   return {
     async claimRegistration(issuer, clientId) {
-      database.prepare("INSERT OR IGNORE INTO lab_registration VALUES (1, ?, ?)").run(issuer, clientId);
-      const row = database.prepare("SELECT issuer, clientId FROM lab_registration WHERE id = 1").get();
+      database.prepare("INSERT OR IGNORE INTO permesi_registration VALUES (1, ?, ?)").run(issuer, clientId);
+      const row = database.prepare("SELECT issuer, clientId FROM permesi_registration WHERE id = 1").get();
       return row?.issuer === issuer && row.clientId === clientId;
     },
-    async subjectFor(userId) {
-      return database.prepare('SELECT "accountId" FROM account WHERE "userId" = ? AND "providerId" = ?')
-        .get(userId, "permesi")?.accountId;
+    async accountFor(userId) {
+      return database.prepare('SELECT "providerId", "accountId" FROM account WHERE "userId" = ?').get(userId);
     },
   };
 }
@@ -115,7 +119,7 @@ async function main() {
   }).catch(() => {
     throw new ConfigurationError("Could not initialize Better Auth. Check the issuer, TLS trust, and SQLite access.");
   });
-  const lab = createLab({ origin, issuer, auth, store });
+  const lab = createLab({ ...config, auth, store });
 
   async function respond(request: IncomingMessage, response: ServerResponse) {
     setPageHeaders(response);
