@@ -37,16 +37,25 @@ You can also point the local lab at a reachable staging issuer. Register a clien
 
 The lab needs Permesi 0.7.0 or later. Accounts and clients of 0.6 were not carried over, so register again.
 
-1. Sign in to the Permesi console as a [platform operator](https://github.com/permesi/permesi/blob/0.7.0/docs/operator-designation.md) and open **Applications → Create application**.
+1. Sign in to the Permesi console as a [platform operator](https://github.com/permesi/permesi/blob/0.7.2/docs/operator-designation.md) and open **Applications → Create application**.
 2. Choose **Website with a server** and enter the exact return address **`https://localhost:3443/api/auth/callback/permesi`**. If you change `LAB_ORIGIN`, register that origin followed by `/api/auth/callback/permesi`, with no query, fragment, or trailing slash.
 3. Tick **Profile** and **E-mail address**. Create the application and copy the client ID and the client secret, which is shown once. Keep the secret in the lab server's environment. The lab authenticates at the token endpoint with `client_secret_basic`.
 4. Under **Who can sign in**, allow everyone or add your test account. With only assigned people, operators must be added too.
 
 ### Offer Google, GitHub, and other providers
 
-Turn them on in Permesi, not in the lab. A platform operator opens **Platform Admin → Sign-in Providers**, registers the return address shown there at the provider, and enters the client ID and secret. For Google on `auth.permesi.dev` the address is `https://auth.permesi.dev/v1/auth/provider/google/callback`. See [sign-in providers](https://github.com/permesi/permesi/blob/0.7.0/docs/sign-in-providers.md).
+Turn them on in Permesi, not in the lab. A platform operator opens **Platform Admin → Sign-in Providers**, registers the return address shown there at the provider, and enters the client ID and secret. For Google on `auth.permesi.dev` the address is `https://auth.permesi.dev/v1/auth/provider/google/callback`. See [sign-in providers](https://github.com/permesi/permesi/blob/0.7.2/docs/sign-in-providers.md).
 
-People first connect the provider to their existing Permesi account under **Account → Security**. Permesi never creates an account from a provider. The lab page lists the enabled providers from Permesi's public `/v1/auth/providers`, without a new deployment.
+Somebody with a Permesi account first connects the provider under **Account → Security**. Permesi never connects an account because the email is the same.
+
+Since Permesi 0.7.2, Google can also let people in [without registering](https://github.com/permesi/permesi/blob/0.7.2/docs/sign-in-providers.md#let-people-in-without-registering). It is off by default. Choose one of these:
+
+- **Anyone with a Google account:** on the provider's page choose **Anyone**. The lab's application must be open to everyone with an account. This applies to every such application of the instance and follows its signup mode.
+- **Only some people, only for the lab:** on the application's page **Who can sign in**, add an address such as `alice@gmail.com` or a company such as `@example.com`.
+
+Permesi asks Google for no name, so the lab may show such an account without one.
+
+The lab page lists the enabled providers from Permesi's public `/v1/auth/providers`, without a new deployment.
 
 ### Start the lab
 

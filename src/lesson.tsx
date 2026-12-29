@@ -30,7 +30,7 @@ const timeline = [
   {
     title: "Login and consent", icon: ListChecks, path: "On Permesi",
     preview: "Permesi handles account sign-in, also through providers such as Google, and asks you to approve access.",
-    example: "Alex chooses Google on Permesi’s login page. Permesi checks Google’s answer, finds the account Alex connected to it, and asks Alex to approve the requested scopes.",
+    example: "Alex chooses Google on Permesi’s login page. Permesi checks Google’s answer, finds the account that belongs to it, and asks Alex to approve the requested scopes.",
     observed: "Permesi may reuse its own login session. The lab requested a consent screen and only received the resulting callback. You may have used a password, a passkey, or a provider such as Google. That choice stays between you and Permesi, and the lab is not told.",
     explanation: true,
   },
@@ -125,7 +125,7 @@ export function Lesson(props: LessonProps) {
                       </ul>
                       <p class="mt-2 text-sm text-muted">
                         {props.providers?.length
-                          ? "To use an outside provider, first connect it to your Permesi account under Security."
+                          ? "Already have a Permesi account? Connect the provider there under Security first. New here? Permesi may let you in without registering, if its operator allows it."
                           : props.providers
                             ? "No outside providers are turned on in this Permesi yet."
                             : "The list of outside providers is not available right now."}
