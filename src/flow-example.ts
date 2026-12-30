@@ -42,6 +42,14 @@ const authorize = new URLSearchParams({
 const tokenRequest = new URLSearchParams({
   grant_type: "authorization_code", code, redirect_uri: redirectUri, code_verifier: verifier,
 });
+const basicPair = clientId + ":example-secret";
+export const exampleBasic = { pair: basicPair, encoded: btoa(basicPair) };
+export const exampleTokenCommand = String.raw`xh --offline --ignore-stdin --print=HB --form --auth-type basic \
+  --auth '${basicPair}' POST '${issuer}/token' \
+  grant_type=authorization_code \
+  'code=${code}' \
+  'redirect_uri=${redirectUri}' \
+  'code_verifier=${verifier}'`;
 
 export const messages = {
   discovery: json({
@@ -63,7 +71,7 @@ export const messages = {
   authorize: `GET ${issuer}/authorize?${authorize}`,
   authorizeParameters: json(Object.fromEntries(authorize)),
   callback: `HTTP/1.1 303 See Other\nLocation: ${redirectUri}?${new URLSearchParams({ code, state, iss: issuer })}`,
-  tokenRequest: `POST /token HTTP/1.1\nHost: issuer.example.test\nContent-Type: application/x-www-form-urlencoded\nAuthorization: Basic ${btoa(clientId + ":example-secret")}\n\n${tokenRequest}`,
+  tokenRequest: `POST /token HTTP/1.1\nHost: issuer.example.test\nContent-Type: application/x-www-form-urlencoded\nAuthorization: Basic ${exampleBasic.encoded}\n\n${tokenRequest}`,
   tokenRequestParameters: json(Object.fromEntries(tokenRequest)),
   tokenResponse: json({ token_type: "Bearer", expires_in: 300, access_token: accessToken, id_token: idToken, scope }),
   idTokenHeader: json(JSON.parse(decodeSegment(idTokenParts[0]))),

@@ -1,7 +1,8 @@
-import { ArrowLeft, ArrowRight, ArrowUpRight, FileCode, FlaskConical, Globe, Monitor, Pause, Play, Server, ShieldCheck } from "lucide-solid";
+import { ArrowLeft, ArrowRight, ArrowUpRight, FileCode, FlaskConical, Globe, Monitor, Pause, Play, Server, ShieldCheck, Terminal } from "lucide-solid";
 import { For, Match, Show, Switch } from "solid-js";
 import { discoveryPath } from "./auth";
-import { messages } from "./flow-example";
+import { exampleBasic, exampleTokenCommand, messages } from "./flow-example";
+import { authorizationCommand, basicDecodeCommand, callbackCommand, discoveryCommand, jwksCommand, tokenCurlCommand, tokenResponseCommand, tokenXhCommand, userInfoCommand } from "./flow-terminal";
 import type { LiveMessages } from "./flow-trace";
 
 export const issueUrl = "https://github.com/oauth-how/permesi/issues/new";
@@ -63,6 +64,74 @@ function Message(props: { title: string; value: string; open?: boolean; codeId?:
         <span class="text-xs text-muted" role="status" />
       </div>
     </details>
+  );
+}
+
+const tokenFields = [
+  ["POST /token and Host", "Send a POST to the token_endpoint URL from Discovery. Its hostname appears in the Host header."],
+  ["Authorization", "Authenticates the lab as an application. The client ID and client secret were issued when the lab registered with Permesi."],
+  ["Content-Type", "The body is a URL-encoded form. In curl, --data-urlencode encodes each field and sends a POST."],
+  ["grant_type", "authorization_code asks Permesi to exchange a code for tokens."],
+  ["code", "Copy it from the callback in the previous step. Use a fresh code from your own run because each code can be redeemed once."],
+  ["redirect_uri", "Send the same callback URL you used in the authorization request, character for character."],
+  ["code_verifier", "Reuse the original random string from before sign-in. Its SHA-256 hash, encoded as Base64URL, is the code_challenge you sent earlier."],
+] as const;
+
+function TokenRequestFields() {
+  return (
+    <section class="guide-samples">
+      <h3 class="mb-2 text-base font-bold">Where the token request fields come from</h3>
+      <dl class="grid gap-x-5 gap-y-3 rounded-md border border-line bg-subtle p-3 text-sm sm:grid-cols-[minmax(9rem,1fr)_3fr]">
+        <For each={tokenFields}>{([field, description]) =>
+          <div class="grid gap-1 sm:contents">
+            <dt class="font-mono text-xs font-semibold text-accent">{field}</dt>
+            <dd class="text-muted">{description}</dd>
+          </div>
+        }</For>
+      </dl>
+      <p class="my-2 text-sm text-muted">
+        HTTP Basic joins the form-encoded client ID and secret with a colon, then Base64-encodes that pair and adds the <code>Basic</code> prefix. Base64 is reversible, so the real request uses HTTPS. Decoding the example header gives <code class="wrap-anywhere">{exampleBasic.pair}</code>.
+      </p>
+      <Message title="Decode the fictional Basic header" value={basicDecodeCommand} />
+    </section>
+  );
+}
+
+function TerminalStep(props: { index: number; issuer: string | undefined }) {
+  return (
+    <section class="guide-samples" aria-label="Terminal commands">
+      <h3 class="mb-2 flex items-center gap-2 text-base font-bold"><Terminal size={18} class="text-accent" aria-hidden="true" /> Try it in a terminal</h3>
+      <Switch>
+        <Match when={props.index === 0}>
+          <p class="mb-2 text-sm text-muted">Try either command to check the public discovery reply. To follow the full exercise, keep using the same Bash or Zsh session with jq and OpenSSL installed.</p>
+          <Message title="Fetch discovery with curl" value={discoveryCommand("curl", props.issuer)} />
+          <Message title="Fetch discovery with xh" value={discoveryCommand("xh", props.issuer)} />
+        </Match>
+        <Match when={props.index === 1}>
+          <p class="mb-2 text-sm text-muted">Use an issuer where you can register a test application. In Permesi, choose <strong>Website with a server</strong>, register an HTTPS callback you control, and enable the Profile and E-mail address scopes. Enter that app’s client ID and callback below. Open the printed URL in your browser to sign in and approve consent.</p>
+          <Message title="Generate an authorization URL for your test app" value={authorizationCommand} />
+        </Match>
+        <Match when={props.index === 2}>
+          <p class="mb-2 text-sm text-muted">Read the <code>state</code> and <code>code</code> query parameters from your own callback. Check the returned state against the one you generated before supplying the code.</p>
+          <Message title="Check state and enter your code" value={callbackCommand} />
+        </Match>
+        <Match when={props.index === 3}>
+          <p class="mb-2 text-sm text-muted">Start with the offline example to see the HTTP request xh builds. The real commands use your own test app and a fresh code. Pick one command and enter that app’s client secret at the password prompt. The lab already exchanged its own code.</p>
+          <Message title="Build the fictional request offline with xh" value={exampleTokenCommand} />
+          <Message title="Exchange your test code with curl" value={tokenCurlCommand} />
+          <Message title="Exchange your test code with xh" value={tokenXhCommand} />
+        </Match>
+        <Match when={props.index === 4}>
+          <p class="mb-2 text-sm text-muted">Check the reply from your test exchange. Look for a Bearer token type, an expiry in seconds, and both tokens. <code>invalid_client</code> points to client authentication. For <code>invalid_grant</code>, check the callback URL and verifier, then try with a fresh code.</p>
+          <Message title="Check the token reply without printing tokens" value={tokenResponseCommand} />
+        </Match>
+        <Match when={props.index === 5}>
+          <p class="mb-2 text-sm text-muted">Request UserInfo with the access token from your test reply. Its <code>sub</code> should match the verified ID token’s <code>sub</code>. You can also list the issuer’s public signing keys and look for the ID token header’s <code>kid</code>.</p>
+          <Message title="Request UserInfo with curl" value={userInfoCommand} />
+          <Message title="List public signing keys with xh" value={jwksCommand} />
+        </Match>
+      </Switch>
+    </section>
   );
 }
 
@@ -161,6 +230,8 @@ export function GuidedFlow(props: { issuer: string | undefined; discovery: strin
                   </div>
                 </Show>
               </div>
+              <Show when={index() === 3}><TokenRequestFields /></Show>
+              <TerminalStep index={index()} issuer={props.issuer} />
             </section>
           );
         }}</For>
