@@ -130,6 +130,9 @@ export function Lesson(props: LessonProps) {
                         <For each={["Password", "Passkey", ...(props.providers?.map(({ name }) => name) ?? [])]}>{(name) =>
                           <li class="step-kind">{name}</li>
                         }</For>
+                        <Show when={props.providers && !offersProvider("github")}>
+                          <li class="step-kind unavailable">GitHub <span class="font-normal">· Not enabled</span></li>
+                        </Show>
                       </ul>
                       <p class="mt-2 text-sm text-muted">
                         {props.providers?.length
