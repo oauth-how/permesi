@@ -50,6 +50,12 @@ a:focus-visible, button:focus-visible { @apply outline-2 outline-offset-4 outlin
 .step-kind.explanation { color: light-dark(#884900, #ffd191); background: light-dark(#fff1db, #382a1a); }
 
 .guide [hidden] { display: none !important; }
+.guide-start { @apply bg-[#c6e5b9] text-[#203820] hover:bg-[#daefd1]; }
+.guide-connected {
+  color: light-dark(#235b35, #c9e8c0);
+  background: light-dark(#e4f3de, #233c30);
+  @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold hover:underline;
+}
 .guide-frame { @apply overflow-hidden; scroll-margin-top: 1rem; }
 .guide-top { @apply flex flex-wrap items-center justify-between gap-2 px-4 pt-4 sm:px-6 sm:pt-5; }
 .guide-paused { @apply inline-flex items-center gap-1.5 rounded-full bg-[#43301b] px-2.5 py-1 text-xs font-semibold text-[#ffd485]; }

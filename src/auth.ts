@@ -1,8 +1,10 @@
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
+import { recordExchange, sessionTrace } from "./flow-trace";
 
 export const callbackPath = "/api/auth/callback/permesi";
 export const discoveryPath = "/.well-known/openid-configuration";
+export const authCookiePrefix = "permesi-lab";
 export const scopes = [
   { name: "openid", description: "Start an OpenID Connect sign-in and request an ID token." },
   { name: "profile", description: "Request basic profile claims, such as a display name." },
@@ -35,13 +37,22 @@ export async function createAuth(config: AuthConfig, database: AuthDatabase) {
     database,
     logger: { disabled: true },
     onAPIError: { errorURL: config.origin + "/sign-in-error", onError: () => {} },
-    advanced: { cookiePrefix: "permesi-lab", useSecureCookies: true, ipAddress: { disableIpTracking: true } },
-    session: { expiresIn: 60 * 60, disableSessionRefresh: true },
+    advanced: { cookiePrefix: authCookiePrefix, useSecureCookies: true, ipAddress: { disableIpTracking: true } },
+    session: {
+      expiresIn: 60 * 60, disableSessionRefresh: true,
+      additionalFields: { flowTrace: { type: "string", required: false, input: false } },
+    },
     account: {
       accountLinking: { enabled: false },
       storeAccountCookie: false,
     },
-    databaseHooks: { account: { create: { before: discardTokens }, update: { before: discardTokens } } },
+    databaseHooks: {
+      account: { create: { before: discardTokens }, update: { before: discardTokens } },
+      session: { create: { before: async () => {
+        const flowTrace = sessionTrace();
+        if (flowTrace) return { data: { flowTrace } };
+      } } },
+    },
     user: {
       additionalFields: {
         contactEmail: { type: "string", required: false },
@@ -80,6 +91,7 @@ export async function createAuth(config: AuthConfig, database: AuthDatabase) {
                 typeof profile?.sub !== "string" || !profile.sub || "iss" in profile) {
               throw new Error("The lesson requires an ID token and a matching UserInfo response.");
             }
+            recordExchange({ ...tokens, idToken: tokens.idToken, accessToken: tokens.accessToken }, profile);
             return profile.sub;
           },
         }],

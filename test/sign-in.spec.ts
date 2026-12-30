@@ -56,8 +56,18 @@ test("real Permesi sign-in, redacted timeline, and lab sign-out", async ({ page,
       const discovery = await page.locator('pre[aria-label="Discovery response"]').textContent();
       expect(JSON.parse(discovery ?? "").issuer).toBe(issuer);
       await page.getByRole("button", { name: "Continue", exact: true }).click();
+      const liveRequest = page.locator('pre[aria-label="Live authorization request"]');
+      const open = page.getByRole("link", { name: "Open Permesi", exact: true });
+      await expect(page.locator('pre[aria-label="Live decoded request parameters"]')).toBeVisible();
+      await page.getByText("Live authorization request", { exact: true }).click();
+      await expect(liveRequest).toBeVisible();
+      const address = (await liveRequest.textContent())?.slice(4);
+      expect(Boolean(address && address === await open.getAttribute("href"))).toBe(true);
+      expect(new URL(address ?? "").origin).toBe(issuer);
+      const previousRequests = authorizations.length;
       const opened = context.waitForEvent("page");
-      await page.getByRole("button", { name: "Open Permesi", exact: true }).click();
+      await open.click();
+      await expect.poll(() => authorizations.slice(previousRequests).some(({ href }) => href === address)).toBe(true);
       await expect(page.getByRole("heading", { name: "Return to the lab with a code" })).toBeVisible();
       return opened;
     }
@@ -82,6 +92,7 @@ test("real Permesi sign-in, redacted timeline, and lab sign-out", async ({ page,
       await signIn.waitForURL(lab + "/walkthrough");
       await expect(signIn.getByRole("heading", { name: "Return to the lab with a code" })).toBeVisible();
       await expect(signIn.getByRole("button", { name: "Continue to token request" })).toBeVisible();
+      await expect(signIn.locator('pre[aria-label="Callback parameters"]')).toBeVisible();
       await page.bringToFront();
       await signIn.close();
       await page.getByRole("button", { name: "Continue to token request" }).click();
@@ -89,6 +100,9 @@ test("real Permesi sign-in, redacted timeline, and lab sign-out", async ({ page,
         await expect(page.getByRole("heading", { name: step })).toBeVisible();
         await page.getByRole("button", { name: "Continue", exact: true }).click();
       }
+      await page.reload();
+      await expect(page.getByRole("heading", { name: "Verify the identity and open a session" })).toBeVisible();
+      await expect(page.locator('pre[aria-label="UserInfo response"]').first()).toBeVisible();
       await page.getByRole("link", { name: "View your lab session" }).click();
       await page.waitForURL(lab + "/done");
       await expect(page.getByRole("heading", { name: "Signed in to the lab" })).toBeVisible();
@@ -119,7 +133,7 @@ test("real Permesi sign-in, redacted timeline, and lab sign-out", async ({ page,
       expect(/(?:\b(?:code|state|nonce)=|\b(?:client_secret|access_token|id_token|refresh_token|set-cookie)["']?\s*:|\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)/i.test(html)).toBe(false);
 
       phase = "signing out and confirming that the trace is private";
-      await page.getByRole("button", { name: "Sign out of the lab" }).click();
+      await page.getByRole("button", { name: "Sign out and start over" }).click();
       await page.waitForURL(lab + "/");
       await page.goto(lab + "/done");
       await page.waitForURL(lab + "/");

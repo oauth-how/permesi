@@ -15,7 +15,7 @@ The lab currently covers OpenID Connect sign-in, with a live flow against a sepa
 
 - Keep Permesi as the lab's sole OIDC provider. Options such as Google and GitHub are configured in Permesi and displayed using its public provider list.
 - Use the Permesi subject as the account identifier and treat email as a profile attribute. Each live database belongs to one issuer and client pair.
-- Keep provider tokens out of persistent storage and keep credentials and raw protocol payloads out of rendered pages, logs, and test artifacts. Use `.env.example` to document configuration and `.env` for local secrets.
+- Keep provider tokens out of persistent storage. The walkthrough can show the browser's authorization request and the redacted fields observed during the reader's session. Keep client secrets, PKCE verifiers, authorization codes, raw provider tokens, and cookies out of rendered pages, logs, and test artifacts. Use `.env.example` to document configuration and `.env` for local secrets.
 - Keep the static walkthrough usable without credentials or a running Permesi instance.
 
 ## Local development and checks

@@ -5,7 +5,8 @@ import {
 import { For, Show } from "solid-js";
 import { discoveryPath, scopes } from "./auth";
 import { exampleIdentity } from "./flow-example";
-import { GuidedFlow } from "./guided-flow";
+import type { LiveMessages } from "./flow-trace";
+import { GuidedFlow, issueUrl } from "./guided-flow";
 
 export type Identity = { name: string; email?: string | undefined; emailVerified: boolean; subject: string };
 export type SignInProvider = { provider: string; name: string };
@@ -51,8 +52,8 @@ const timeline = [
 ];
 
 type LessonProps =
-  | { issuer: string; identity?: Identity | undefined; providers?: SignInProvider[] | undefined; discovery?: string | undefined; resume?: boolean; error?: boolean; example?: never }
-  | { issuer?: never; identity?: never; providers?: never; discovery?: never; resume?: never; error?: never; example?: boolean };
+  | { issuer: string; identity?: Identity | undefined; providers?: SignInProvider[] | undefined; discovery?: string | undefined; resume?: boolean; error?: boolean; example?: never; expiresAt?: string; liveMessages?: LiveMessages }
+  | { issuer?: never; identity?: never; providers?: never; discovery?: never; resume?: never; error?: never; example?: boolean; expiresAt?: never; liveMessages?: never };
 
 export function Lesson(props: LessonProps) {
   const identity = () => props.example ? exampleIdentity : props.identity;
@@ -75,9 +76,16 @@ export function Lesson(props: LessonProps) {
               <a href="https://oauth.how/" class="wordmark">oauth<span>.how</span></a>
               <span class="border-l border-line pl-3 text-sm font-semibold text-muted">Permesi Lab</span>
             </div>
-            <a class="text-link flex items-center gap-1.5 text-sm" href="https://oauth.how/learn/">
-              All lessons <ArrowUpRight size={15} aria-hidden="true" />
-            </a>
+            <div class="flex flex-wrap items-center gap-4">
+              <Show when={props.issuer}>
+                <a class="guide-connected" href="/done" data-lab-connected hidden={!props.identity}>
+                  <Check size={15} aria-hidden="true" /> Connected
+                </a>
+              </Show>
+              <a class="text-link flex items-center gap-1.5 text-sm" href="https://oauth.how/learn/">
+                All lessons <ArrowUpRight size={15} aria-hidden="true" />
+              </a>
+            </div>
           </div>
         </header>
 
@@ -93,9 +101,10 @@ export function Lesson(props: LessonProps) {
             <div role="alert" class="mt-6 rounded-lg border border-line bg-panel p-4">
               <h2 class="font-semibold text-error">Sign-in could not be completed</h2>
               <p class="mt-1 text-sm text-muted">Start a new attempt. If you signed in to Permesi, check that your account is allowed to sign in to this application.</p>
+              <p class="mt-2 text-sm text-muted">If it keeps happening, <a class="text-link" href={issueUrl} target="_blank" rel="noopener">open a GitHub issue</a> and tell us which step failed.</p>
             </div>
           </Show>
-          <Show when={guide()}><GuidedFlow issuer={props.issuer} discovery={props.discovery} resume={props.resume ?? false} /></Show>
+          <Show when={guide()}><GuidedFlow issuer={props.issuer} discovery={props.discovery} resume={props.resume ?? false} messages={props.liveMessages} /></Show>
 
           <div class="mt-8 grid gap-5 lg:grid-cols-[1.25fr_1fr]">
             <section aria-labelledby="exercise-title" class="overflow-hidden rounded-xl border border-line bg-panel">
@@ -165,15 +174,25 @@ export function Lesson(props: LessonProps) {
                         {identity().email} <span class="text-muted">({identity().emailVerified ? "verified" : "unverified"})</span>
                       </Show></dd></div>
                       <div><dt>Subject</dt><dd><code>{identity().subject}</code></dd></div>
+                      <Show when={props.expiresAt}>{(expiresAt) =>
+                        <div><dt>Expires</dt><dd><time datetime={expiresAt()}>{expiresAt().slice(0, 16).replace("T", " ")} UTC</time></dd></div>
+                      }</Show>
                     </dl>
+                    <Show when={props.liveMessages?.idClaims}>{(claims) =>
+                      <details class="guide-sample mt-4">
+                        <summary><ShieldCheck size={16} aria-hidden="true" /> Verified ID token claims</summary>
+                        <div class="guide-code"><pre tabindex="0"><code>{claims()}</code></pre></div>
+                      </details>
+                    }</Show>
                   </div>
                   <div class="border-t border-line bg-subtle px-5 py-4 sm:px-6">
                     <Show when={!props.example} fallback={
                       <a class="secondary" href="/"><ArrowLeft size={17} aria-hidden="true" /> Back to preview</a>
                     }>
                       <form class="flex flex-wrap items-center gap-x-4 gap-y-2" action="/sign-out" method="post">
-                        <button class="secondary" type="submit"><LogOut size={17} aria-hidden="true" /> Sign out of the lab</button>
-                        <p class="text-sm text-muted">Your Permesi session may stay active.</p>
+                        <a class="secondary" href="/walkthrough">Review walkthrough <ArrowRight size={17} aria-hidden="true" /></a>
+                        <button class="secondary" type="submit"><LogOut size={17} aria-hidden="true" /> Sign out and start over</button>
+                        <p class="w-full text-sm text-muted">To choose a different login method, sign out of Permesi too.</p>
                       </form>
                     </Show>
                   </div>
@@ -250,7 +269,7 @@ export function Lesson(props: LessonProps) {
             </a>
           </div>
         </footer>
-        <Show when={guide()}><script type="module" src="/assets/guided-flow.js?v=2" /></Show>
+        <Show when={guide()}><script type="module" src="/assets/guided-flow.js?v=3" /></Show>
       </body>
     </html>
   );
