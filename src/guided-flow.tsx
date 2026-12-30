@@ -81,6 +81,9 @@ function TokenRequestFields() {
   return (
     <section class="guide-samples">
       <h3 class="mb-2 text-base font-bold">Where the token request fields come from</h3>
+      <p class="mb-2 text-sm text-muted">
+        This lab uses <code>client_secret_basic</code> to authenticate to Permesi’s token endpoint. Look for it in <code>token_endpoint_auth_methods_supported</code> in Discovery. The authorization request opens in your browser, and the later UserInfo request uses <code>Authorization: Bearer …</code> with the access token.
+      </p>
       <dl class="grid gap-x-5 gap-y-3 rounded-md border border-line bg-subtle p-3 text-sm sm:grid-cols-[minmax(9rem,1fr)_3fr]">
         <For each={tokenFields}>{([field, description]) =>
           <div class="grid gap-1 sm:contents">
@@ -93,6 +96,19 @@ function TokenRequestFields() {
         HTTP Basic joins the form-encoded client ID and secret with a colon, then Base64-encodes that pair and adds the <code>Basic</code> prefix. Base64 is reversible, so the real request uses HTTPS. Decoding the example header gives <code class="wrap-anywhere">{exampleBasic.pair}</code>.
       </p>
       <Message title="Decode the fictional Basic header" value={basicDecodeCommand} />
+      <details class="guide-sample">
+        <summary>Other ways to authenticate the client</summary>
+        <div class="space-y-2 px-3 pb-3 text-sm text-muted">
+          <p>HTTPS protects each request in transit. The client authentication method proves which application is asking for tokens.</p>
+          <ul class="list-disc space-y-1 pl-5">
+            <li><code>client_secret_post</code> sends the client ID and secret in the form body.</li>
+            <li><code>client_secret_jwt</code> signs a JWT with a shared secret.</li>
+            <li><code>private_key_jwt</code> signs a JWT with the app’s private key. Mutual TLS uses a client certificate.</li>
+            <li><code>none</code> is used by public clients that can’t keep a secret. In the authorization code flow, PKCE protects the code exchange.</li>
+          </ul>
+          <p>For confidential clients, OAuth security guidance prefers private-key JWTs or mutual TLS when the issuer supports them. The lab uses the method registered for its client over HTTPS. <a class="text-link" href="https://www.rfc-editor.org/rfc/rfc9700.html#section-2.5">OAuth security guidance</a></p>
+        </div>
+      </details>
     </section>
   );
 }
