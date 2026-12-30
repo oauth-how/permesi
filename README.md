@@ -1,5 +1,7 @@
 # Permesi Lab for oauth.how
 
+`permesi.oauth.how` is a hands-on lab for exercising and testing Permesi against every lesson in the [oauth.how curriculum](https://oauth.how/learn). In a sibling checkout, the lesson sources are in `../oauth.how/src/content/lessons/`.
+
 The first lesson follows a real OpenID Connect sign-in from discovery to a lab session. Better Auth's Generic OAuth plugin runs the Authorization Code flow with S256 PKCE, state, a nonce, and confidential client authentication. SolidJS renders the lesson on the Node.js server with Tailwind CSS and Lucide icons. [Better Auth Generic OAuth](https://better-auth.com/docs/plugins/generic-oauth) · [OpenID Connect Authorization Code Flow](https://openid.net/specs/openid-connect-core-1_0.html#CodeFlowSteps)
 
 The lab has one identity provider, Permesi. Google, GitHub, and the others are choices on Permesi's login page, so the lab needs no credentials for them.
@@ -46,7 +48,19 @@ The lab needs Permesi 0.7.0 or later. Accounts and clients of 0.6 were not carri
 
 Turn them on in Permesi, not in the lab. A platform operator opens **Platform Admin → Sign-in Providers**, registers the return address shown there at the provider, and enters the client ID and secret. For Google on `auth.permesi.dev` the address is `https://auth.permesi.dev/v1/auth/provider/google/callback`. See [sign-in providers](https://github.com/permesi/permesi/blob/0.7.2/docs/sign-in-providers.md).
 
-Somebody with a Permesi account first connects the provider under **Account → Security**. Permesi never connects an account because the email is the same.
+The lab page lists the enabled providers from Permesi's public `/v1/auth/providers`, without a new deployment.
+
+#### Enable GitHub and exercise linked sign-in
+
+1. In Permesi, open **Platform Admin → Sign-in Providers → GitHub** as a platform operator and copy the callback URL. For `auth.permesi.dev`, use `https://auth.permesi.dev/v1/auth/provider/github/callback`.
+2. In GitHub, open **Settings → Developer settings → OAuth apps** and create an OAuth app for this Permesi instance. Use `https://permesi.oauth.how` as the homepage for the hosted lab. Paste the Permesi callback into **Authorization callback URL**, then generate a client secret. [GitHub OAuth app setup](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app)
+3. Enter the GitHub client ID and secret in Permesi, leave **People can use it** enabled, and save. If your deployment restricts outbound HTTPS, allow `github.com` and `api.github.com` from the Permesi API. [Permesi provider setup](https://github.com/permesi/permesi/blob/0.7.2/docs/sign-in-providers.md#set-one-up)
+4. Sign in to the lab with your existing Permesi account and note the displayed **Subject**. In Permesi, open **Account → Security** and connect GitHub. GitHub sign-in requires this explicit connection to an existing Permesi account.
+5. Sign out of the lab and Permesi. Start again from the lab, choose **Continue with GitHub** on Permesi, and approve the lab's scopes. Confirm that the **Subject** matches your first run and that the six-step timeline completes.
+
+Permesi uses the GitHub account's numeric ID to look up the connection. It requests no GitHub OAuth scopes. The lab receives the Permesi subject and profile through its existing OIDC flow. [GitHub OAuth scopes](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps)
+
+#### Offer Google sign-in without registration
 
 Since Permesi 0.7.2, Google can also let people in [without registering](https://github.com/permesi/permesi/blob/0.7.2/docs/sign-in-providers.md#let-people-in-without-registering). It is off by default. Choose one of these:
 
@@ -54,8 +68,6 @@ Since Permesi 0.7.2, Google can also let people in [without registering](https:/
 - **Only some people, only for the lab:** on the application's page **Who can sign in**, add an address such as `alice@gmail.com` or a company such as `@example.com`.
 
 Permesi asks Google for no name, so the lab may show such an account without one.
-
-The lab page lists the enabled providers from Permesi's public `/v1/auth/providers`, without a new deployment.
 
 ### Start the lab
 

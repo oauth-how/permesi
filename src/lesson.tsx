@@ -6,6 +6,7 @@ import { For, Show } from "solid-js";
 import { scopes } from "./auth";
 
 export type Identity = { name: string; email?: string | undefined; emailVerified: boolean; subject: string };
+export type SignInProvider = { provider: string; name: string };
 
 const exampleIdentity: Identity = {
   name: "Alex Example",
@@ -29,9 +30,9 @@ const timeline = [
   },
   {
     title: "Login and consent", icon: ListChecks, path: "On Permesi",
-    preview: "Permesi handles account sign-in, also through providers such as Google, and asks you to approve access.",
-    example: "Alex chooses Google on Permesi’s login page. Permesi checks Google’s answer, finds the account that belongs to it, and asks Alex to approve the requested scopes.",
-    observed: "Permesi may reuse its own login session. The lab requested a consent screen and only received the resulting callback. You may have used a password, a passkey, or a provider such as Google. That choice stays between you and Permesi, and the lab is not told.",
+    preview: "Permesi handles sign-in and asks you to approve access. When GitHub is enabled, you can use a linked GitHub account.",
+    example: "Alex already connected GitHub in Permesi. Alex chooses Continue with GitHub, and Permesi uses the GitHub account ID to find the linked Permesi account before asking Alex to approve the lab’s scopes.",
+    observed: "Permesi may reuse its own login session. The lab requested a consent screen and received the resulting callback. The choice of how to sign in stays between you and Permesi.",
     explanation: true,
   },
   {
@@ -55,11 +56,12 @@ const timeline = [
 ];
 
 type LessonProps =
-  | { issuer: string; identity?: Identity | undefined; providers?: string[] | undefined; error?: boolean; example?: never }
+  | { issuer: string; identity?: Identity | undefined; providers?: SignInProvider[] | undefined; error?: boolean; example?: never }
   | { issuer?: never; identity?: never; providers?: never; error?: never; example?: boolean };
 
 export function Lesson(props: LessonProps) {
   const identity = () => props.example ? exampleIdentity : props.identity;
+  const offersProvider = (id: string) => props.providers?.some(({ provider }) => provider === id);
   return (
     <html lang="en">
       <head>
@@ -119,17 +121,22 @@ export function Lesson(props: LessonProps) {
                     <Show when={props.issuer}>
                       <h3 class="mt-6 font-bold">Ways to sign in on Permesi</h3>
                       <ul class="mt-2 flex flex-wrap gap-2" aria-label="Ways to sign in on Permesi">
-                        <For each={["Password", "Passkey", ...props.providers ?? []]}>{(name) =>
+                        <For each={["Password", "Passkey", ...(props.providers?.map(({ name }) => name) ?? [])]}>{(name) =>
                           <li class="step-kind">{name}</li>
                         }</For>
                       </ul>
                       <p class="mt-2 text-sm text-muted">
                         {props.providers?.length
-                          ? "Already have a Permesi account? Connect the provider there under Security first. New here? Permesi may let you in without registering, if its operator allows it."
+                          ? offersProvider("github")
+                            ? "To try GitHub, connect it to your Permesi account under Account → Security. Then start a fresh sign-in and choose Continue with GitHub on Permesi."
+                            : "Already have a Permesi account? Connect the provider there under Account → Security first."
                           : props.providers
                             ? "No outside providers are turned on in this Permesi yet."
                             : "The list of outside providers is not available right now."}
                       </p>
+                      <Show when={offersProvider("google")}>
+                        <p class="mt-1 text-sm text-muted">Permesi may also let you sign in with Google without registering, depending on its settings.</p>
+                      </Show>
                       <p class="mt-1 text-sm text-muted">To try another way, sign out of Permesi too. Otherwise it reuses your session.</p>
                     </Show>
                   </div>
@@ -187,7 +194,7 @@ export function Lesson(props: LessonProps) {
                 <li class="handoff" role="presentation"><ArrowDown size={14} aria-hidden="true" /></li>
                 <li><span>Permesi</span><span>Offers the ways to sign in</span></li>
                 <li class="handoff" role="presentation"><ArrowDown size={14} aria-hidden="true" /></li>
-                <li><span>Provider</span><span>Only if you choose one, such as Google</span></li>
+                <li><span>Sign-in provider</span><span>If you choose one, such as GitHub</span></li>
                 <li class="handoff" role="presentation"><ArrowDown size={14} aria-hidden="true" /></li>
                 <li><span>Permesi</span><span>Finds your account and asks for consent</span></li>
                 <li class="handoff" role="presentation"><ArrowDown size={14} aria-hidden="true" /></li>

@@ -1,7 +1,7 @@
 import { createComponent } from "solid-js";
 import { renderToString } from "solid-js/web";
 import { callbackPath, scopes, type Auth } from "./auth";
-import { Lesson, type Identity } from "./lesson";
+import { Lesson, type Identity, type SignInProvider } from "./lesson";
 
 const done = "/done";
 const failure = "/sign-in-error";
@@ -60,12 +60,14 @@ export function createLab({ origin, issuer, auth, store }: {
   }
 
   // Permesi publishes the providers its operators turned on. The lesson works without the list.
-  async function signInProviders(): Promise<string[] | undefined> {
+  async function signInProviders(): Promise<SignInProvider[] | undefined> {
     try {
       const response = await fetch(issuer + "/v1/auth/providers", { signal: AbortSignal.timeout(2_000) });
       if (!response.ok) return;
-      const { providers } = await response.json() as { providers: { name: string }[] };
-      return providers.map(({ name }) => String(name));
+      const { providers } = await response.json() as { providers?: SignInProvider[] };
+      if (Array.isArray(providers) && providers.every((entry) =>
+        typeof entry?.provider === "string" && typeof entry.name === "string"
+      )) return providers;
     } catch {
       return;
     }
