@@ -61,6 +61,7 @@ test("real Permesi sign-in, redacted timeline, and lab sign-out", async ({ page,
       await expect(page.locator('pre[aria-label="Live decoded request parameters"]')).toBeVisible();
       await page.getByText("Live authorization request", { exact: true }).click();
       await expect(liveRequest).toBeVisible();
+      await expect(liveRequest.locator(".syntax-command")).toHaveText("GET");
       const address = (await liveRequest.textContent())?.slice(4);
       expect(Boolean(address && address === await open.getAttribute("href"))).toBe(true);
       expect(new URL(address ?? "").origin).toBe(issuer);

@@ -181,7 +181,7 @@ export function Lesson(props: LessonProps) {
                     <Show when={props.liveMessages?.idClaims}>{(claims) =>
                       <details class="guide-sample mt-4">
                         <summary><ShieldCheck size={16} aria-hidden="true" /> Verified ID token claims</summary>
-                        <div class="guide-code"><pre tabindex="0"><code>{claims()}</code></pre></div>
+                        <div class="guide-code"><pre tabindex="0"><code data-syntax="json">{claims()}</code></pre></div>
                       </details>
                     }</Show>
                   </div>
@@ -269,7 +269,7 @@ export function Lesson(props: LessonProps) {
             </a>
           </div>
         </footer>
-        <Show when={guide()}><script type="module" src="/assets/guided-flow.js?v=3" /></Show>
+        <Show when={guide() || props.liveMessages?.idClaims}><script type="module" src="/assets/guided-flow.js?v=4" /></Show>
       </body>
     </html>
   );

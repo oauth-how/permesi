@@ -22,17 +22,17 @@ const steps = [
   {
     label: "Sign in", title: "Send the browser to Permesi", from: "Browser", to: "Permesi", packet: "Authorization request",
     explanation: "The browser carries the requested scopes, a return address, and a PKCE challenge. State ties the callback to this request, and the nonce ties the eventual ID token to it. Permesi signs you in and asks you to approve what the lab requested.",
-    samples: [["Decoded request parameters", messages.authorizeParameters], ["Authorization request", messages.authorize]],
+    samples: [["Decoded request parameters", messages.authorizeParameters], ["Authorization request", messages.authorize, "http"]],
   },
   {
     label: "Callback", title: "Return to the lab with a code", from: "Permesi", to: "Browser", packet: "Redirect with code",
     explanation: "After consent, Permesi redirects the browser to the lab’s callback. The lab checks that state matches the request it started. The code is short-lived and can be exchanged once.",
-    samples: [["Redirect response", messages.callback]],
+    samples: [["Redirect response", messages.callback, "http"]],
   },
   {
     label: "Send code", title: "Exchange the code for tokens", from: "Lab server", to: "Permesi", packet: "Token request",
     explanation: "The lab’s server sends the code and the original PKCE verifier directly to Permesi. Permesi hashes the verifier and checks it against the challenge that went out with the browser. HTTP Basic identifies the lab to Permesi.",
-    samples: [["Token request", messages.tokenRequest], ["Decoded form body", messages.tokenRequestParameters]],
+    samples: [["Token request", messages.tokenRequest, "http"], ["Decoded form body", messages.tokenRequestParameters]],
   },
   {
     label: "Receive tokens", title: "Read the token response", from: "Permesi", to: "Lab server", packet: "Token response",
@@ -42,7 +42,7 @@ const steps = [
   {
     label: "Verify identity", title: "Verify the identity and open a session", from: "Lab server", to: "Browser", packet: "Lab session",
     explanation: "The lab checks the ID token using Permesi’s public key, then calls UserInfo with the access token. The subject must match in both places. Once the checks pass, the browser gets a lab session cookie.",
-    samples: [["UserInfo response", messages.userInfoResponse], ["UserInfo request", messages.userInfoRequest], ["Public signing keys (JWKS)", messages.jwks], ["Lab session response", messages.session]],
+    samples: [["UserInfo response", messages.userInfoResponse], ["UserInfo request", messages.userInfoRequest, "http"], ["Public signing keys (JWKS)", messages.jwks], ["Lab session response", messages.session, "http"]],
   },
 ] as const;
 
@@ -54,17 +54,21 @@ const liveStages = [
   [["userInfo", "UserInfo response"], ["userInfoRequest", "UserInfo request"], ["jwks", "Current public signing keys (JWKS)"], ["session", "Lab session"]],
 ] as const;
 
-function Message(props: { title: string; value: string; open?: boolean; codeId?: string }) {
+function Message(props: { title: string; value: string; open?: boolean; codeId?: string; syntax?: "http" | "shell" | undefined }) {
   return (
     <details class="guide-sample" open={props.open}>
       <summary><FileCode size={16} aria-hidden="true" /> {props.title}</summary>
       <div class="guide-code">
-        <pre tabindex="0" aria-label={props.title}><code id={props.codeId}>{props.value}</code></pre>
+        <pre tabindex="0" aria-label={props.title}><code id={props.codeId} data-syntax={props.syntax ?? "json"}>{props.value}</code></pre>
         <button class="secondary" type="button" data-guide-copy>Copy</button>
         <span class="text-xs text-muted" role="status" />
       </div>
     </details>
   );
+}
+
+function Command(props: { title: string; value: string }) {
+  return <Message title={props.title} value={props.value} syntax="shell" />;
 }
 
 const tokenFields = [
@@ -95,7 +99,7 @@ function TokenRequestFields() {
       <p class="my-2 text-sm text-muted">
         HTTP Basic joins the form-encoded client ID and secret with a colon, then Base64-encodes that pair and adds the <code>Basic</code> prefix. Base64 is reversible, so the real request uses HTTPS. Decoding the example header gives <code class="wrap-anywhere">{exampleBasic.pair}</code>.
       </p>
-      <Message title="Decode the fictional Basic header" value={basicDecodeCommand} />
+      <Command title="Decode the fictional Basic header" value={basicDecodeCommand} />
       <details class="guide-sample">
         <summary>Other ways to authenticate the client</summary>
         <div class="space-y-2 px-3 pb-3 text-sm text-muted">
@@ -120,31 +124,31 @@ function TerminalStep(props: { index: number; issuer: string | undefined }) {
       <Switch>
         <Match when={props.index === 0}>
           <p class="mb-2 text-sm text-muted">Try either command to check the public discovery reply. To follow the full exercise, keep using the same Bash or Zsh session with jq and OpenSSL installed.</p>
-          <Message title="Fetch discovery with curl" value={discoveryCommand("curl", props.issuer)} />
-          <Message title="Fetch discovery with xh" value={discoveryCommand("xh", props.issuer)} />
+          <Command title="Fetch discovery with curl" value={discoveryCommand("curl", props.issuer)} />
+          <Command title="Fetch discovery with xh" value={discoveryCommand("xh", props.issuer)} />
         </Match>
         <Match when={props.index === 1}>
           <p class="mb-2 text-sm text-muted">Use an issuer where you can register a test application. In Permesi, choose <strong>Website with a server</strong>, register an HTTPS callback you control, and enable the Profile and E-mail address scopes. Enter that app’s client ID and callback below. Open the printed URL in your browser to sign in and approve consent.</p>
-          <Message title="Generate an authorization URL for your test app" value={authorizationCommand} />
+          <Command title="Generate an authorization URL for your test app" value={authorizationCommand} />
         </Match>
         <Match when={props.index === 2}>
           <p class="mb-2 text-sm text-muted">Read the <code>state</code> and <code>code</code> query parameters from your own callback. Check the returned state against the one you generated before supplying the code.</p>
-          <Message title="Check state and enter your code" value={callbackCommand} />
+          <Command title="Check state and enter your code" value={callbackCommand} />
         </Match>
         <Match when={props.index === 3}>
           <p class="mb-2 text-sm text-muted">Start with the offline example to see the HTTP request xh builds. The real commands use your own test app and a fresh code. Pick one command and enter that app’s client secret at the password prompt. The lab already exchanged its own code.</p>
-          <Message title="Build the fictional request offline with xh" value={exampleTokenCommand} />
-          <Message title="Exchange your test code with curl" value={tokenCurlCommand} />
-          <Message title="Exchange your test code with xh" value={tokenXhCommand} />
+          <Command title="Build the fictional request offline with xh" value={exampleTokenCommand} />
+          <Command title="Exchange your test code with curl" value={tokenCurlCommand} />
+          <Command title="Exchange your test code with xh" value={tokenXhCommand} />
         </Match>
         <Match when={props.index === 4}>
           <p class="mb-2 text-sm text-muted">Check the reply from your test exchange. Look for a Bearer token type, an expiry in seconds, and both tokens. <code>invalid_client</code> points to client authentication. For <code>invalid_grant</code>, check the callback URL and verifier, then try with a fresh code.</p>
-          <Message title="Check the token reply without printing tokens" value={tokenResponseCommand} />
+          <Command title="Check the token reply without printing tokens" value={tokenResponseCommand} />
         </Match>
         <Match when={props.index === 5}>
           <p class="mb-2 text-sm text-muted">Request UserInfo with the access token from your test reply. Its <code>sub</code> should match the verified ID token’s <code>sub</code>. You can also list the issuer’s public signing keys and look for the ID token header’s <code>kid</code>.</p>
-          <Message title="Request UserInfo with curl" value={userInfoCommand} />
-          <Message title="List public signing keys with xh" value={jwksCommand} />
+          <Command title="Request UserInfo with curl" value={userInfoCommand} />
+          <Command title="List public signing keys with xh" value={jwksCommand} />
         </Match>
       </Switch>
     </section>
@@ -198,7 +202,7 @@ export function GuidedFlow(props: { issuer: string | undefined; discovery: strin
                 <Show when={discoveryUrl || liveAuthorization || liveStage} fallback={
                   <>
                     <p class="mb-2 flex items-center gap-1.5 text-xs font-semibold text-muted"><FlaskConical size={15} aria-hidden="true" /> Example messages · fictional values</p>
-                    <For each={step.samples}>{([title, value], i) => <Message title={title} value={value} open={i() === 0} />}</For>
+                    <For each={step.samples}>{([title, value, syntax], i) => <Message title={title} value={value} syntax={syntax} open={i() === 0} />}</For>
                   </>
                 }>
                   <div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -210,7 +214,7 @@ export function GuidedFlow(props: { issuer: string | undefined; discovery: strin
                           <p class="text-sm text-muted" role="status" data-guide-auth-status />
                           <div data-guide-auth-request hidden>
                             <Message title="Live decoded request parameters" value="" codeId="live-authorization-parameters" open />
-                            <Message title="Live authorization request" value="" codeId="live-authorization-url" />
+                            <Message title="Live authorization request" value="" codeId="live-authorization-url" syntax="http" />
                           </div>
                         </Match>
                         <Match when={discoveryUrl}>{(url) => <>
@@ -241,7 +245,7 @@ export function GuidedFlow(props: { issuer: string | undefined; discovery: strin
                     <div>
                       <h3 class="flex items-center gap-1.5 text-sm font-semibold"><FlaskConical size={16} class="text-accent" aria-hidden="true" /> Fictional example</h3>
                       <p class="my-2 text-xs text-muted"><code>https://issuer.example.test</code></p>
-                      <For each={step.samples}>{([title, value], i) => <Message title={`Example ${title.toLowerCase()}`} value={value} open={i() === 0} />}</For>
+                      <For each={step.samples}>{([title, value, syntax], i) => <Message title={`Example ${title.toLowerCase()}`} value={value} syntax={syntax} open={i() === 0} />}</For>
                     </div>
                   </div>
                 </Show>

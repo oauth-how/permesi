@@ -1,3 +1,7 @@
+import { colorCode } from "./code-syntax.js";
+
+for (const code of document.querySelectorAll("code[data-syntax]")) colorCode(code);
+
 const guide = document.querySelector("[data-guide]");
 
 if (guide) {
@@ -39,7 +43,7 @@ if (guide) {
         field.hidden = typeof value !== "string";
         if (!field.hidden) {
           found = true;
-          field.querySelector("code").textContent = value;
+          colorCode(field.querySelector("code"), value);
         }
       }
       const missing = stage.querySelector("[data-guide-trace-missing]");
@@ -84,8 +88,8 @@ if (guide) {
       const { url } = await response.json();
       const authorization = new URL(url);
       signIn.href = authorization.href;
-      document.getElementById("live-authorization-url").textContent = `GET ${authorization.href}`;
-      document.getElementById("live-authorization-parameters").textContent = JSON.stringify(Object.fromEntries(authorization.searchParams), null, 2);
+      colorCode(document.getElementById("live-authorization-url"), `GET ${authorization.href}`);
+      colorCode(document.getElementById("live-authorization-parameters"), JSON.stringify(Object.fromEntries(authorization.searchParams), null, 2));
       preparedAt = Date.now();
       authorizationRequest.hidden = false;
       authorizationStatus.textContent = "";

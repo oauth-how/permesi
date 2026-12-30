@@ -116,6 +116,14 @@ a:focus-visible, button:focus-visible { @apply outline-2 outline-offset-4 outlin
 .guide-sample summary svg { @apply ml-1 mr-1 inline text-accent; }
 .guide-code { @apply px-3 pb-3; }
 .guide-code pre { @apply mb-2 max-h-56 overflow-y-auto rounded-md bg-[#10172a] p-3 text-xs leading-relaxed wrap-anywhere whitespace-pre-wrap text-[#dbe9fc] sm:max-h-72; }
+.guide-code .syntax-command { color: #79d8f0; }
+.guide-code .syntax-variable { color: #ffd180; }
+.guide-code .syntax-option { color: #ffac9a; }
+.guide-code .syntax-key { color: #92c3ff; }
+.guide-code .syntax-string { color: #a9e5b6; }
+.guide-code .syntax-number,
+.guide-code .syntax-operator { color: #d3b9ff; }
+.guide-code .syntax-comment { color: #9dadc4; }
 .guide-code button { @apply mr-2 min-h-8 px-2.5 py-1 text-xs; }
 .guide-controls { @apply border-t border-line bg-subtle p-4 text-ink sm:px-6; }
 .guide-status:not(:empty) { @apply mb-3; }
