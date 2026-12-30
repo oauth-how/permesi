@@ -3,7 +3,7 @@ import {
   KeyRound, ListChecks, LogOut, Route, ShieldCheck, UserRound,
 } from "lucide-solid";
 import { For, Show } from "solid-js";
-import { scopes } from "./auth";
+import { discoveryPath, scopes } from "./auth";
 import { exampleIdentity } from "./flow-example";
 import { GuidedFlow } from "./guided-flow";
 
@@ -12,7 +12,7 @@ export type SignInProvider = { provider: string; name: string };
 
 const timeline = [
   {
-    title: "Discovery", icon: Globe, path: "/.well-known/openid-configuration",
+    title: "Discovery", icon: Globe, path: discoveryPath,
     preview: "Find the provider’s endpoints and signing key location.",
     example: "The lab reads the discovery document to find the authorization, token, and UserInfo endpoints and the URL for Permesi’s signing keys.",
     observed: "At startup, Better Auth loaded Permesi’s metadata. The lab checked the issuer and required signing key metadata before enabling sign-in.",
@@ -51,11 +51,12 @@ const timeline = [
 ];
 
 type LessonProps =
-  | { issuer: string; identity?: Identity | undefined; providers?: SignInProvider[] | undefined; error?: boolean; example?: never }
-  | { issuer?: never; identity?: never; providers?: never; error?: never; example?: boolean };
+  | { issuer: string; identity?: Identity | undefined; providers?: SignInProvider[] | undefined; discovery?: string | undefined; resume?: boolean; error?: boolean; example?: never }
+  | { issuer?: never; identity?: never; providers?: never; discovery?: never; resume?: never; error?: never; example?: boolean };
 
 export function Lesson(props: LessonProps) {
   const identity = () => props.example ? exampleIdentity : props.identity;
+  const guide = () => !identity() || props.resume;
   const offersProvider = (id: string) => props.providers?.some(({ provider }) => provider === id);
   return (
     <html lang="en">
@@ -94,7 +95,7 @@ export function Lesson(props: LessonProps) {
               <p class="mt-1 text-sm text-muted">Start a new attempt. If you signed in to Permesi, check that your account is allowed to sign in to this application.</p>
             </div>
           </Show>
-          <Show when={!identity()}><GuidedFlow live={Boolean(props.issuer)} /></Show>
+          <Show when={guide()}><GuidedFlow issuer={props.issuer} discovery={props.discovery} resume={props.resume ?? false} /></Show>
 
           <div class="mt-8 grid gap-5 lg:grid-cols-[1.25fr_1fr]">
             <section aria-labelledby="exercise-title" class="overflow-hidden rounded-xl border border-line bg-panel">
@@ -156,9 +157,6 @@ export function Lesson(props: LessonProps) {
                       <UserRound size={20} class="text-accent" aria-hidden="true" />
                       <h2 id="exercise-title" class="text-xl font-bold tracking-tight">{props.example ? "Example identity" : "Signed in to the lab"}</h2>
                     </div>
-                    <Show when={!props.example}>
-                      <p class="mt-2 text-sm text-muted">If you started the flow in another tab, return there to continue the walkthrough.</p>
-                    </Show>
                     <dl class="identity mt-4 grid gap-3 text-sm">
                       <Show when={identity().name}>
                         <div><dt>Name</dt><dd>{identity().name}</dd></div>
@@ -252,7 +250,7 @@ export function Lesson(props: LessonProps) {
             </a>
           </div>
         </footer>
-        <Show when={!identity()}><script type="module" src="/assets/guided-flow.js" /></Show>
+        <Show when={guide()}><script type="module" src="/assets/guided-flow.js?v=2" /></Show>
       </body>
     </html>
   );

@@ -2,6 +2,7 @@ import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
 
 export const callbackPath = "/api/auth/callback/permesi";
+export const discoveryPath = "/.well-known/openid-configuration";
 export const scopes = [
   { name: "openid", description: "Start an OpenID Connect sign-in and request an ID token." },
   { name: "profile", description: "Request basic profile claims, such as a display name." },
@@ -52,7 +53,7 @@ export async function createAuth(config: AuthConfig, database: AuthDatabase) {
         config: [{
           providerId: "permesi",
           name: "Permesi",
-          discoveryUrl: config.issuer + "/.well-known/openid-configuration",
+          discoveryUrl: config.issuer + discoveryPath,
           requireIdTokenVerification: true,
           clientId: config.clientId,
           clientSecret: config.clientSecret,

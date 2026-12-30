@@ -1,11 +1,12 @@
 import { createComponent } from "solid-js";
 import { renderToString } from "solid-js/web";
-import { callbackPath, scopes, type Auth } from "./auth";
+import { callbackPath, discoveryPath, scopes, type Auth } from "./auth";
 import { Lesson, type Identity, type SignInProvider } from "./lesson";
 
 const done = "/done";
+const walkthrough = "/walkthrough";
 const failure = "/sign-in-error";
-const labPaths = new Set(["/", done, failure, "/sign-in", "/sign-out", "/session-status", callbackPath]);
+const labPaths = new Set(["/", done, walkthrough, failure, "/sign-in", "/sign-out", "/session-status", callbackPath]);
 
 export type LabStore = {
   // Record the issuer and client on first use. Return false when the database belongs to another pair.
@@ -73,6 +74,17 @@ export function createLab({ origin, issuer, auth, store }: {
     }
   }
 
+  async function publicDiscovery(): Promise<string | undefined> {
+    try {
+      const response = await fetch(issuer + discoveryPath, { signal: AbortSignal.timeout(2_000) });
+      if (!response.ok) return;
+      const document = await response.json() as { issuer?: unknown } | null;
+      if (document?.issuer === issuer) return JSON.stringify(document, null, 2);
+    } catch {
+      return;
+    }
+  }
+
   function authPost(path: string, request: Request, body: object) {
     const headers = new Headers(request.headers);
     headers.delete("content-length");
@@ -91,9 +103,11 @@ export function createLab({ origin, issuer, auth, store }: {
     if (method === "GET" && pathname === callbackPath) {
       // Only Better Auth receives the query. Forward cookies and a fixed destination.
       const result = await auth.handler(new Request(origin + callbackPath + url.search, { headers: request.headers }));
-      const succeeded = result.status >= 300 && result.status < 400 &&
-        result.headers.get("location") === origin + done;
-      return callbackRedirect(succeeded ? done : failure, result);
+      const location = result.headers.get("location");
+      const destination = result.status >= 300 && result.status < 400
+        ? [done, walkthrough].find((path) => location === origin + path)
+        : undefined;
+      return callbackRedirect(destination ?? failure, result);
     }
     if (method === "POST" && (pathname === "/sign-in" || pathname === "/sign-out")) {
       if (request.headers.get("origin") !== origin) return reply(403);
@@ -103,7 +117,7 @@ export function createLab({ origin, issuer, auth, store }: {
       }
       const result = await authPost("/api/auth/sign-in/social", request, {
         provider: "permesi",
-        callbackURL: origin + done,
+        callbackURL: origin + (url.searchParams.get("walkthrough") === "1" ? walkthrough : done),
         errorCallbackURL: origin + failure,
         disableRedirect: true,
       });
@@ -118,12 +132,15 @@ export function createLab({ origin, issuer, auth, store }: {
         parameters.has("state") && parameters.has("nonce");
       return redirect(validRedirect ? authorization.href : failure, result);
     }
-    if (method === "GET" && pathname === failure) return page({ issuer, error: true });
-    if (method === "GET" && (pathname === "/" || pathname === done)) {
+    if (method === "GET" && pathname === failure) return page({ issuer, error: true, discovery: await publicDiscovery() });
+    if (method === "GET" && (pathname === "/" || pathname === done || pathname === walkthrough)) {
       const identity = await identityFor(request.headers);
       if (pathname === "/" && identity) return redirect(done);
-      if (pathname === done && !identity) return redirect("/");
-      return page({ issuer, identity, providers: identity ? undefined : await signInProviders() });
+      if (pathname !== "/" && !identity) return redirect("/");
+      if (pathname === walkthrough) return page({ issuer, identity, resume: true, discovery: await publicDiscovery() });
+      if (identity) return page({ issuer, identity });
+      const [providers, discovery] = await Promise.all([signInProviders(), publicDiscovery()]);
+      return page({ issuer, providers, discovery });
     }
     return reply(404);
   }

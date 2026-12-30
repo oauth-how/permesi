@@ -52,6 +52,9 @@ test("real Permesi sign-in, redacted timeline, and lab sign-out", async ({ page,
     async function openSignIn() {
       await page.getByRole("button", { name: "Start flow" }).click();
       await expect(page.getByRole("heading", { name: "Find Permesi’s endpoints" })).toBeVisible();
+      await expect(page.getByText("Live metadata from Permesi", { exact: true })).toBeVisible();
+      const discovery = await page.locator('pre[aria-label="Discovery response"]').textContent();
+      expect(JSON.parse(discovery ?? "").issuer).toBe(issuer);
       await page.getByRole("button", { name: "Continue", exact: true }).click();
       const opened = context.waitForEvent("page");
       await page.getByRole("button", { name: "Open Permesi", exact: true }).click();
@@ -76,9 +79,12 @@ test("real Permesi sign-in, redacted timeline, and lab sign-out", async ({ page,
 
       phase = "completing the callback and checking the identity and timeline";
       await consent.locator("button[value=allow]").click();
-      await signIn.waitForURL(lab + "/done");
+      await signIn.waitForURL(lab + "/walkthrough");
+      await expect(signIn.getByRole("heading", { name: "Return to the lab with a code" })).toBeVisible();
+      await expect(signIn.getByRole("button", { name: "Continue to token request" })).toBeVisible();
+      await page.bringToFront();
       await signIn.close();
-      await page.getByRole("button", { name: "Check sign-in and continue" }).click();
+      await page.getByRole("button", { name: "Continue to token request" }).click();
       for (const step of ["Exchange the code for tokens", "Read the token response"]) {
         await expect(page.getByRole("heading", { name: step })).toBeVisible();
         await page.getByRole("button", { name: "Continue", exact: true }).click();
