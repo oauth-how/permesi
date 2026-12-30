@@ -15,7 +15,7 @@ npm ci
 just preview
 ```
 
-Open [the local preview](http://127.0.0.1:4173) in your browser and choose **View example sign-in** to see a fictional identity and an annotated timeline. The example runs without a Permesi stack, client registration, or local TLS certificate. Live sign-in uses the setup below.
+Open [the local preview](http://127.0.0.1:4173) in your browser and choose **Start flow** to step through a fictional sign-in. The example runs without a Permesi stack, client registration, or local TLS certificate. Live sign-in uses the setup below.
 
 ### Cloudflare Pages preview
 
@@ -56,7 +56,7 @@ The lab page lists the enabled providers from Permesi's public `/v1/auth/provide
 2. In GitHub, open **Settings → Developer settings → OAuth apps** and create an OAuth app for this Permesi instance. Use `https://permesi.oauth.how` as the homepage for the hosted lab. Paste the Permesi callback into **Authorization callback URL**, then generate a client secret. [GitHub OAuth app setup](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app)
 3. Enter the GitHub client ID and secret in Permesi, leave **People can use it** enabled, and save. If your deployment restricts outbound HTTPS, allow `github.com` and `api.github.com` from the Permesi API. [Permesi provider setup](https://github.com/permesi/permesi/blob/0.7.2/docs/sign-in-providers.md#set-one-up)
 4. Sign in to the lab with your existing Permesi account and note the displayed **Subject**. In Permesi, open **Account → Security** and connect GitHub. GitHub sign-in requires this explicit connection to an existing Permesi account.
-5. Sign out of the lab and Permesi. Start again from the lab, choose **Continue with GitHub** on Permesi, and approve the lab's scopes. Confirm that the **Subject** matches your first run and that the six-step timeline completes.
+5. Sign out of the lab and Permesi. In the lab, choose **Start flow**, continue to the sign-in step, and choose **Open Permesi**. In the new tab, choose **Continue with GitHub** and approve the lab's scopes. Return to the walkthrough and continue to the lab session. Confirm that the **Subject** matches your first run.
 
 Permesi uses the GitHub account's numeric ID to look up the connection. It requests no GitHub OAuth scopes. The lab receives the Permesi subject and profile through its existing OIDC flow. [GitHub OAuth scopes](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps)
 
@@ -155,6 +155,8 @@ Disable access logging and request capture for `/api/auth/callback/permesi` at t
 
 ## What the lesson shows
 
-The timeline appears after a completed callback establishes a lab session. Discovery happens at process startup. Callback, exchange, verification, and UserInfo entries describe operations required to finish the run. The login and consent entry explains the provider-side interaction. The lab requests consent on each run so the learner can repeat the exercise with an existing Permesi login. To try another way to sign in, sign out of Permesi first. Permesi does not tell the lab which way was used.
+**Start flow** opens an interactive timeline. Move through discovery, the authorization request, callback, token request, token response, and identity verification at your own pace. Each step shows who sends the message and gives you a copyable example. The fictional JWTs and public key work for signature inspection, and the PKCE verifier reproduces the example challenge.
+
+For a live run, **Open Permesi** opens the real sign-in in another tab. The servers finish the exchange as soon as you approve consent. Return to the walkthrough and choose **Check sign-in and continue** to confirm the lab session and review what the servers sent using the example messages. The completed run still has its own summary. To try another way to sign in, sign out of Permesi first. Permesi does not tell the lab which way was used.
 
 The identity panel shows the linked Permesi subject and profile claims obtained through UserInfo. The subject stays the same whichever way the person signed in to Permesi. The lab never matches people by email. Better Auth persists the linked identity and local session in SQLite and discards provider tokens before writing the account. The app renders fixed timeline text with no protocol payloads. Signing out ends the lab session. Refresh and revocation are follow-on lessons.

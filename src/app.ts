@@ -5,7 +5,7 @@ import { Lesson, type Identity, type SignInProvider } from "./lesson";
 
 const done = "/done";
 const failure = "/sign-in-error";
-const labPaths = new Set(["/", done, failure, "/sign-in", "/sign-out", callbackPath]);
+const labPaths = new Set(["/", done, failure, "/sign-in", "/sign-out", "/session-status", callbackPath]);
 
 export type LabStore = {
   // Record the issuer and client on first use. Return false when the database belongs to another pair.
@@ -18,7 +18,7 @@ export const pageHeaders = {
   "Cache-Control": "no-store, no-transform",
   "Referrer-Policy": "same-origin",
   "X-Content-Type-Options": "nosniff",
-  "Content-Security-Policy": "default-src 'none'; style-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+  "Content-Security-Policy": "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'",
 };
 
 export const isLabPath = (pathname: string) => labPaths.has(pathname);
@@ -85,6 +85,9 @@ export function createLab({ origin, issuer, auth, store }: {
     if (url.origin !== origin) return reply(400);
     const { pathname } = url;
     const { method } = request;
+    if (method === "GET" && pathname === "/session-status") {
+      return reply(await identityFor(request.headers) ? 204 : 401);
+    }
     if (method === "GET" && pathname === callbackPath) {
       // Only Better Auth receives the query. Forward cookies and a fixed destination.
       const result = await auth.handler(new Request(origin + callbackPath + url.search, { headers: request.headers }));

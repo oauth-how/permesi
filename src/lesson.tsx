@@ -4,16 +4,11 @@ import {
 } from "lucide-solid";
 import { For, Show } from "solid-js";
 import { scopes } from "./auth";
+import { exampleIdentity } from "./flow-example";
+import { GuidedFlow } from "./guided-flow";
 
 export type Identity = { name: string; email?: string | undefined; emailVerified: boolean; subject: string };
 export type SignInProvider = { provider: string; name: string };
-
-const exampleIdentity: Identity = {
-  name: "Alex Example",
-  email: "alex@example.test",
-  emailVerified: true,
-  subject: "example-subject",
-};
 
 const timeline = [
   {
@@ -91,7 +86,7 @@ export function Lesson(props: LessonProps) {
           </div>
           <h1 class="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">Sign in with OpenID Connect</h1>
           <p class="mt-4 max-w-2xl text-lg text-muted">
-            The lab trusts one identity provider, Permesi. People choose there how to prove who they are: with a password, a passkey, or an account at a provider such as Google or GitHub.
+            Follow what your browser, Permesi, and the lab send each other when you sign in.
           </p>
           <Show when={props.error}>
             <div role="alert" class="mt-6 rounded-lg border border-line bg-panel p-4">
@@ -99,6 +94,7 @@ export function Lesson(props: LessonProps) {
               <p class="mt-1 text-sm text-muted">Start a new attempt. If you signed in to Permesi, check that your account is allowed to sign in to this application.</p>
             </div>
           </Show>
+          <Show when={!identity()}><GuidedFlow live={Boolean(props.issuer)} /></Show>
 
           <div class="mt-8 grid gap-5 lg:grid-cols-[1.25fr_1fr]">
             <section aria-labelledby="exercise-title" class="overflow-hidden rounded-xl border border-line bg-panel">
@@ -107,7 +103,7 @@ export function Lesson(props: LessonProps) {
                   <div class="p-5 sm:p-6">
                     <div class="flex items-center gap-2.5">
                       <KeyRound size={20} class="text-accent" aria-hidden="true" />
-                      <h2 id="exercise-title" class="text-xl font-bold tracking-tight">Run the sign-in</h2>
+                      <h2 id="exercise-title" class="text-xl font-bold tracking-tight">Scopes and sign-in</h2>
                     </div>
                     <p class="mt-2 text-sm text-muted">The lab requests these scopes when it sends you to Permesi.</p>
                     <dl class="mt-5 grid gap-3">
@@ -140,7 +136,7 @@ export function Lesson(props: LessonProps) {
                       <p class="mt-1 text-sm text-muted">To try another way, sign out of Permesi too. Otherwise it reuses your session.</p>
                     </Show>
                   </div>
-                  <div class="border-t border-line bg-subtle px-5 py-4 sm:px-6">
+                  <div class="border-t border-line bg-subtle px-5 py-4 sm:px-6" data-guide-fallback>
                     <Show when={props.issuer} fallback={
                       <>
                         <a class="primary" href="/example/">View example sign-in <ArrowRight size={17} aria-hidden="true" /></a>
@@ -160,6 +156,9 @@ export function Lesson(props: LessonProps) {
                       <UserRound size={20} class="text-accent" aria-hidden="true" />
                       <h2 id="exercise-title" class="text-xl font-bold tracking-tight">{props.example ? "Example identity" : "Signed in to the lab"}</h2>
                     </div>
+                    <Show when={!props.example}>
+                      <p class="mt-2 text-sm text-muted">If you started the flow in another tab, return there to continue the walkthrough.</p>
+                    </Show>
                     <dl class="identity mt-4 grid gap-3 text-sm">
                       <Show when={identity().name}>
                         <div><dt>Name</dt><dd>{identity().name}</dd></div>
@@ -253,6 +252,7 @@ export function Lesson(props: LessonProps) {
             </a>
           </div>
         </footer>
+        <Show when={!identity()}><script type="module" src="/assets/guided-flow.js" /></Show>
       </body>
     </html>
   );

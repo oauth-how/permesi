@@ -16,7 +16,7 @@ test("real Permesi sign-in, redacted timeline, and lab sign-out", async ({ page,
     const sensitive = new Set([password, clientSecret, sessionSecret]);
     const callbacks: URL[] = [];
     const authorizations: URL[] = [];
-    page.on("request", (request) => {
+    context.on("request", (request) => {
       const url = new URL(request.url());
       if (url.origin === issuer && url.searchParams.get("response_type") === "code") {
         authorizations.push(url);
@@ -49,24 +49,41 @@ test("real Permesi sign-in, redacted timeline, and lab sign-out", async ({ page,
     for (const scope of ["openid", "profile", "email"]) {
       await expect(page.locator("dt code").getByText(scope, { exact: true })).toBeVisible();
     }
-    await page.getByRole("button", { name: "Sign in with Permesi" }).click();
+    async function openSignIn() {
+      await page.getByRole("button", { name: "Start flow" }).click();
+      await expect(page.getByRole("heading", { name: "Find Permesi’s endpoints" })).toBeVisible();
+      await page.getByRole("button", { name: "Continue", exact: true }).click();
+      const opened = context.waitForEvent("page");
+      await page.getByRole("button", { name: "Open Permesi", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "Return to the lab with a code" })).toBeVisible();
+      return opened;
+    }
 
     phase = "signing in on the real Permesi login screen";
-    await page.locator("#email").fill(email);
+    let signIn = await openSignIn();
+    await signIn.locator("#email").fill(email);
     for (const cookie of await context.cookies(lab)) sensitive.add(cookie.value);
-    await page.getByRole("button", { name: "Use password instead" }).click();
-    await page.locator("#password").fill(password);
-    await page.getByRole("button", { name: "Continue with password" }).click();
+    await signIn.getByRole("button", { name: "Use password instead" }).click();
+    await signIn.locator("#password").fill(password);
+    await signIn.getByRole("button", { name: "Continue with password" }).click();
 
-    const consent = page.locator('form[action="/authorize/consent"]');
     for (let run = 1; run <= 2; run++) {
       phase = "approving the requested scopes on Permesi";
+      const consent = signIn.locator('form[action="/authorize/consent"]');
       await expect(consent).toBeVisible();
-      expect(new URL(page.url()).origin).toBe(issuer);
+      expect(new URL(signIn.url()).origin).toBe(issuer);
       await expect(consent.locator("button[value=allow]")).toBeVisible();
 
       phase = "completing the callback and checking the identity and timeline";
       await consent.locator("button[value=allow]").click();
+      await signIn.waitForURL(lab + "/done");
+      await signIn.close();
+      await page.getByRole("button", { name: "Check sign-in and continue" }).click();
+      for (const step of ["Exchange the code for tokens", "Read the token response"]) {
+        await expect(page.getByRole("heading", { name: step })).toBeVisible();
+        await page.getByRole("button", { name: "Continue", exact: true }).click();
+      }
+      await page.getByRole("link", { name: "View your lab session" }).click();
       await page.waitForURL(lab + "/done");
       await expect(page.getByRole("heading", { name: "Signed in to the lab" })).toBeVisible();
       await expect(page.getByText(email, { exact: false })).toBeVisible();
@@ -102,7 +119,7 @@ test("real Permesi sign-in, redacted timeline, and lab sign-out", async ({ page,
       await page.waitForURL(lab + "/");
       await expect(page.getByRole("heading", { name: "Signed in to the lab" })).toHaveCount(0);
       await expect(page.getByRole("list", { name: "Sign-in preview" })).toBeVisible();
-      if (run === 1) await page.getByRole("button", { name: "Sign in with Permesi" }).click();
+      if (run === 1) signIn = await openSignIn();
     }
   } catch {
     // Playwright errors can include live navigation URLs or locator input values.

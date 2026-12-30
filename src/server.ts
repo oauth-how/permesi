@@ -20,7 +20,9 @@ function setPageHeaders(response: ServerResponse) {
 }
 
 async function serveAsset(response: ServerResponse, pathname: string) {
-  if (!/^\/assets\/[a-zA-Z0-9_-]+\.(css|woff2)$/.test(pathname)) return false;
+  const assetTypes = { css: "text/css; charset=utf-8", woff2: "font/woff2", js: "text/javascript; charset=utf-8" };
+  const match = /^\/assets\/[a-zA-Z0-9_-]+\.(css|woff2|js)$/.exec(pathname);
+  if (!match) return false;
   const asset = await readFile(new URL("." + pathname, import.meta.url)).catch(() => null);
   if (!asset) {
     response.writeHead(404).end();
@@ -28,7 +30,7 @@ async function serveAsset(response: ServerResponse, pathname: string) {
   }
   response.writeHead(200, {
     "Cache-Control": "public, max-age=3600",
-    "Content-Type": pathname.endsWith(".css") ? "text/css; charset=utf-8" : "font/woff2",
+    "Content-Type": assetTypes[match[1] as keyof typeof assetTypes],
   }).end(asset);
   return true;
 }
@@ -75,7 +77,7 @@ async function exportPreview() {
     writeFile(new URL("index.html", output), lessonHtml({})),
     writeFile(new URL("index.html", example), lessonHtml({ example: true })),
     cp(new URL("./assets/", import.meta.url), new URL("assets/", output), { recursive: true }),
-    // Fonts and styles never need the Function.
+    // Assets never need the Function.
     writeFile(new URL("_routes.json", output), JSON.stringify({ version: 1, include: ["/*"], exclude: ["/assets/*"] })),
   ]);
   console.log("Static preview is ready in dist/preview.");
