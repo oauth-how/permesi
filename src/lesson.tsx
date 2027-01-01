@@ -66,6 +66,7 @@ export function Lesson(props: LessonProps) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="description" content="Follow a real OpenID Connect sign-in with Permesi from discovery to a verified identity." />
         <title>OpenID Connect sign-in · Permesi Lab · oauth.how</title>
+        <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon.png" />
         <link rel="stylesheet" href="/assets/server.css" />
       </head>
       <body>

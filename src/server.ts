@@ -20,8 +20,8 @@ function setPageHeaders(response: ServerResponse) {
 }
 
 async function serveAsset(response: ServerResponse, pathname: string) {
-  const assetTypes = { css: "text/css; charset=utf-8", woff2: "font/woff2", js: "text/javascript; charset=utf-8" };
-  const match = /^\/assets\/[a-zA-Z0-9_-]+\.(css|woff2|js)$/.exec(pathname);
+  const assetTypes = { css: "text/css; charset=utf-8", woff2: "font/woff2", js: "text/javascript; charset=utf-8", png: "image/png" };
+  const match = /^\/assets\/[a-zA-Z0-9_-]+\.(css|woff2|js|png)$/.exec(pathname);
   if (!match) return false;
   const asset = await readFile(new URL("." + pathname, import.meta.url)).catch(() => null);
   if (!asset) {
