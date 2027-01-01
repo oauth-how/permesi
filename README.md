@@ -53,12 +53,12 @@ The lab page lists the enabled providers from Permesi's public `/v1/auth/provide
 #### Enable GitHub and exercise linked sign-in
 
 1. In Permesi, open **Platform Admin → Sign-in Providers → GitHub** as a platform operator and copy the callback URL. For `auth.permesi.dev`, use `https://auth.permesi.dev/v1/auth/provider/github/callback`.
-2. In GitHub, open **Settings → Developer settings → OAuth apps** and create an OAuth app for this Permesi instance. Use `https://permesi.oauth.how` as the homepage for the hosted lab. Paste the Permesi callback into **Authorization callback URL**, then generate a client secret. [GitHub OAuth app setup](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app)
+2. In GitHub, open **Settings → Developer settings → OAuth apps** and create an OAuth app for this Permesi instance. For the hosted instance, set **Homepage URL** to `https://permesi.dev`. Paste the Permesi callback you copied into **Authorization callback URL**, then generate a client secret. [GitHub OAuth app setup](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app)
 3. Enter the GitHub client ID and secret in Permesi, leave **People can use it** enabled, and save. If your deployment restricts outbound HTTPS, allow `github.com` and `api.github.com` from the Permesi API. [Permesi provider setup](https://github.com/permesi/permesi/blob/0.7.2/docs/sign-in-providers.md#set-one-up)
 4. Sign in to the lab with your existing Permesi account and note the displayed **Subject**. In Permesi, open **Account → Security** and connect GitHub. GitHub sign-in requires this explicit connection to an existing Permesi account.
 5. Sign out of the lab and Permesi. In the lab, choose **Start flow**, continue to the sign-in step, and choose **Open Permesi**. In the new tab, choose **Continue with GitHub** and approve the lab's scopes. Return to the walkthrough and continue to the lab session. Confirm that the **Subject** matches your first run.
 
-Permesi uses the GitHub account's numeric ID to look up the connection. It requests no GitHub OAuth scopes. The lab receives the Permesi subject and profile through its existing OIDC flow. [GitHub OAuth scopes](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps)
+Permesi uses the GitHub account's numeric ID to look up the connection. It requests no GitHub OAuth scopes. The lab receives the Permesi subject and profile through its existing OIDC flow, using the separate callback `https://permesi.oauth.how/api/auth/callback/permesi` registered in Permesi. [GitHub OAuth scopes](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps)
 
 #### Offer Google sign-in without registration
 
