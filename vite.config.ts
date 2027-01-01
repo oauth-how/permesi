@@ -7,6 +7,8 @@ export default defineConfig({
   build: {
     ssr: "src/server.ts",
     ssrEmitAssets: true,
+    // The lab's font-src policy permits same-origin font files.
+    assetsInlineLimit: (filePath) => filePath.endsWith(".woff2") ? false : undefined,
     rollupOptions: {
       output: { assetFileNames: "assets/[name][extname]" },
     },
